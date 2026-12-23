@@ -21,14 +21,13 @@ import {
 
 export default function WelcomePage() {
   const navigate = useNavigate();
-  const { session, setSearchType, backendHealth } = useExperimentSession();
+  const { backendHealth } = useExperimentSession();
 
   const handleCategoryClick = (catId) => {
     navigate(`/discover?category=${catId}`);
   };
 
-  const handleStartExperiment = (taskType = null) => {
-    if (taskType) setSearchType(taskType);
+  const handleStartExperiment = () => {
     navigate('/experiment');
   };
 
@@ -167,7 +166,7 @@ export default function WelcomePage() {
               Three Experimental Search Conditions
             </h2>
             <p className="text-sm text-slate-600 mt-2">
-              Every query in our evaluation study executes simultaneously across these three distinct pipelines.
+              Every query in our evaluation study is evaluated across these three distinct pipelines.
             </p>
           </div>
 
@@ -362,27 +361,20 @@ export default function WelcomePage() {
               Participate in Our Research Study
             </h2>
             <p className="text-sm text-slate-300 leading-relaxed">
-              Help us evaluate whether adaptive stockout recovery aligns with human search preferences.
-              Takes approximately 5–8 minutes. No personal identifying information is collected.
+              Compare shopping search results and share your feedback. No real purchase is involved.
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 shrink-0">
             <button
               type="button"
-              onClick={() => handleStartExperiment('specific')}
+              onClick={handleStartExperiment}
               className="px-6 py-3.5 rounded-xl bg-white hover:bg-slate-100 text-blue-950 font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2"
             >
-              <span>Start Evaluation (Task 1: Specific)</span>
+              <span>Start Evaluation</span>
               <ArrowRight size={16} />
             </button>
-            <button
-              type="button"
-              onClick={() => handleStartExperiment('general')}
-              className="px-6 py-3.5 rounded-xl bg-blue-800/80 hover:bg-blue-800 text-white font-semibold text-sm border border-blue-700/80 transition-colors flex items-center justify-center gap-2"
-            >
-              <span>Task 2: General Search</span>
-            </button>
+
           </div>
         </div>
       </section>

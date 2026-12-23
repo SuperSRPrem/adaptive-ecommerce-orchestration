@@ -11,14 +11,13 @@ import { normalizeCategoryId, getCategoryById } from '../data/categories.js';
 import {
   checkBackendHealth,
   fetchScenarios,
-  executeControlledComparison,
   upsertExperimentSession,
-  logExperimentTask,
+  runStudyExperiment,
   submitExperimentQuestionnaire,
   getApiBaseUrl,
 } from '../services/api.js';
 
-export const STORAGE_KEY = 'searchlab_experiment_session_v3';
+export const STORAGE_KEY = 'searchlab_experiment_session_v4';
 
 export const ALL_PERMUTATIONS = [
   ['baseline', 'optimized', 'orchestrated'],
@@ -32,21 +31,11 @@ export const ALL_PERMUTATIONS = [
 export const CONDITION_RATING_KEYS = [
   'overallSatisfaction',
   'perceivedRelevance',
+  'perceivedDiversity',
+  'purchaseIntention',
   'easeOfFinding',
   'returnIntention',
   'repeatPurchaseIntention',
-];
-
-const LIKERT_FIELD_KEYS = [
-  'overall_satisfaction',
-  'perceived_relevance',
-  'ease_of_finding',
-  'perceived_usefulness',
-  'perceived_diversity',
-  'product_confidence',
-  'purchase_intention',
-  'return_intention',
-  'repeat_purchase_intention',
 ];
 
 const FALLBACK_SPECIFIC_SCENARIOS = [
@@ -208,26 +197,35 @@ export function createInitialFeedback() {
     baseline: {
       overallSatisfaction: null,
       perceivedRelevance: null,
+      perceivedDiversity: null,
+      purchaseIntention: null,
       easeOfFinding: null,
       returnIntention: null,
       repeatPurchaseIntention: null,
       targetRetrievalOutcome: null,
+      selectedProductId: undefined,
     },
     optimized: {
       overallSatisfaction: null,
       perceivedRelevance: null,
+      perceivedDiversity: null,
+      purchaseIntention: null,
       easeOfFinding: null,
       returnIntention: null,
       repeatPurchaseIntention: null,
       targetRetrievalOutcome: null,
+      selectedProductId: undefined,
     },
     orchestrated: {
       overallSatisfaction: null,
       perceivedRelevance: null,
+      perceivedDiversity: null,
+      purchaseIntention: null,
       easeOfFinding: null,
       returnIntention: null,
       repeatPurchaseIntention: null,
       targetRetrievalOutcome: null,
+      selectedProductId: undefined,
     },
   };
 
@@ -246,6 +244,7 @@ export function createInitialFeedback() {
     condition_ratings: initialConditionRatings,
     ratings: initialConditionRatings,
     comments: '',
+    background: {},
     submitted: false,
     submittedAt: null,
     submissionId: null,
@@ -379,6 +378,19 @@ export function loadSavedState() {
 
 export function sessionReducer(state, action) {
   switch (action.type) {
+    case 'ALLOCATE_STUDY': {
+      const { scenario, assignment, consent_at, phase } = action.payload;
+      const searchType = scenario ? 'specific' : 'general';
+      return {
+        ...state, consentGiven: true, consentTimestamp: consent_at,
+        taskTypeAssigned: true, searchType, studyPhase: phase,
+        category: scenario ? normalizeCategoryId(scenario.category) : state.category,
+        activeScenario: scenario, hiddenTargetProductId: scenario?.target_product_id || null,
+        hiddenTargetConstraints: null,
+        selectedTargetProduct: scenario ? { id: scenario.target_product_id, name: scenario.target_product_title, category: scenario.category } : null,
+        experimentAssignment: assignment,
+      };
+    }
     case 'GRANT_CONSENT': {
       const payload =
         action.payload && typeof action.payload === 'object'
@@ -429,7 +441,7 @@ export function sessionReducer(state, action) {
     }
 
     case 'SELECT_SCENARIO': {
-      if (state.feedback.submitted) return state;
+      if (state.consentGiven || state.feedback.submitted) return state;
       const scenario = action.payload;
       if (!scenario) return state;
       const nextSearchType = scenario.search_type === 'general' ? 'general' : 'specific';
@@ -457,7 +469,7 @@ export function sessionReducer(state, action) {
     }
 
     case 'SET_DYNAMIC_SPECIFICATION': {
-      if (state.feedback.submitted) return state;
+      if (state.feedback.submitted || (state.studyPhase && state.searchType !== 'general')) return state;
       const spec = action.payload || {};
       const cat = normalizeCategoryId(spec.category || state.category);
       const targetConstraints =
@@ -492,7 +504,7 @@ export function sessionReducer(state, action) {
     }
 
     case 'SET_SEARCH_TYPE': {
-      if (state.feedback.submitted) return state;
+      if (state.consentGiven || state.feedback.submitted) return state;
       const nextType = action.payload === 'general' ? 'general' : 'specific';
       if (nextType === state.searchType) return state;
       const nextScenario =
@@ -756,19 +768,12 @@ export function ExperimentSessionProvider({ children }) {
       refreshHealth,
       reloadScenarios,
       grantConsent: async () => {
-        const ts = new Date().toISOString();
-        const specificPool = state.searchType === 'specific'
-          ? (await fetchScenarios()).specific
-          : [];
-        await upsertExperimentSession({
+        const allocation = await upsertExperimentSession({
           session_id: state.sessionId,
           consent_given: true,
-          status: 'in_progress',
+          adult_confirmed: true,
         });
-        dispatch({
-          type: 'GRANT_CONSENT',
-          payload: { timestamp: ts, specificPool },
-        });
+        dispatch({ type: 'ALLOCATE_STUDY', payload: allocation });
       },
       selectScenario: (scenario) => {
         dispatch({ type: 'SELECT_SCENARIO', payload: scenario });
@@ -820,54 +825,17 @@ export function ExperimentSessionProvider({ children }) {
           );
         }
 
-        const comparisonOutput = await executeControlledComparison({
+        const comparisonOutput = await runStudyExperiment({
+          session_id: state.sessionId,
           query: activeQuery,
           category: state.activeScenario.category,
-          search_type: state.activeScenario.search_type,
-          k: 5,
-          hiddenTargetProductId: state.hiddenTargetProductId,
-          hiddenTargetConstraints: state.hiddenTargetConstraints,
-          assignment: state.experimentAssignment,
+          target_constraints: state.hiddenTargetConstraints,
         });
-
-        const hiddenTargetRecord =
-          state.activeScenario.search_type === 'specific'
-            ? {
-                target_product_id: state.hiddenTargetProductId,
-                target_product_title: state.activeScenario.target_product_title,
-              }
-            : {
-                target_constraints: state.hiddenTargetConstraints,
-              };
-
         const taskRecord = {
-          session_id: state.sessionId,
-          task_number: (state.tasksLog?.length || 0) + 1,
+          task_id: comparisonOutput.task_id,
           scenario_id: state.activeScenario.id,
-          search_type: state.activeScenario.search_type,
-          category: normalizeCategoryId(state.activeScenario.category),
           query: activeQuery,
-          hidden_target: hiddenTargetRecord,
-          assignment: state.experimentAssignment,
-          results_by_mode: {
-            baseline: comparisonOutput.byCondition.baseline.results,
-            optimized: comparisonOutput.byCondition.optimized.results,
-            orchestrated: comparisonOutput.byCondition.orchestrated.results,
-          },
-          evaluations_by_mode: {
-            baseline: comparisonOutput.byCondition.baseline.evaluation,
-            optimized: comparisonOutput.byCondition.optimized.evaluation,
-            orchestrated: comparisonOutput.byCondition.orchestrated.evaluation,
-          },
-          executed_at: comparisonOutput.executedAt,
         };
-
-        try {
-          await logExperimentTask(taskRecord);
-        } catch {
-          // Will also be sent in full tasks_log upon final questionnaire submission
-        }
-
         dispatch({
           type: 'SET_SEARCH_RESULTS',
           payload: { comparisonOutput, taskRecord },
@@ -890,17 +858,6 @@ export function ExperimentSessionProvider({ children }) {
           throw new Error('Please run at least one search evaluation task before submitting.');
         }
 
-        for (const key of LIKERT_FIELD_KEYS) {
-          const val = state.feedback[key];
-          if (typeof val !== 'number' || !Number.isInteger(val) || val < 1 || val > 5) {
-            throw new Error(`Please provide a rating from 1 to 5 for ${key}.`);
-          }
-        }
-
-        if (!state.feedback.target_retrieval_outcome) {
-          throw new Error('Please select whether the search returned your intended product.');
-        }
-
         if (!state.feedback.preferred_condition) {
           throw new Error('Please select your preferred search experience.');
         }
@@ -919,48 +876,16 @@ export function ExperimentSessionProvider({ children }) {
           }
         }
 
-        const hiddenTargetRecord =
-          state.activeScenario.search_type === 'specific'
-            ? {
-                target_product_id: state.hiddenTargetProductId,
-                target_product_title: state.activeScenario.target_product_title,
-              }
-            : {
-                target_constraints: state.hiddenTargetConstraints,
-              };
-
+        for (const mode of ['baseline', 'optimized', 'orchestrated']) {
+          if (conditionRatings[mode].selectedProductId === undefined) throw new Error('Please select a product or no purchase for each system.');
+        }
         const payload = {
           session_id: state.sessionId,
-          search_type: state.activeScenario.search_type,
-          scenario_id: state.activeScenario.id,
-          category: normalizeCategoryId(state.activeScenario.category),
-          query: state.searchResults.query || state.userQuery,
-          hidden_target: hiddenTargetRecord,
-          assignment: state.experimentAssignment,
-          results_summary: {
-            baseline: state.searchResults.byCondition.baseline.results,
-            optimized: state.searchResults.byCondition.optimized.results,
-            orchestrated: state.searchResults.byCondition.orchestrated.results,
-          },
-          evaluations: {
-            baseline: state.searchResults.byCondition.baseline.evaluation,
-            optimized: state.searchResults.byCondition.optimized.evaluation,
-            orchestrated: state.searchResults.byCondition.orchestrated.evaluation,
-          },
-          tasks_log: state.tasksLog || [],
+          task_id: state.searchResults.task_id,
           questionnaire: {
-            overall_satisfaction: Number(state.feedback.overall_satisfaction),
-            perceived_relevance: Number(state.feedback.perceived_relevance),
-            ease_of_finding: Number(state.feedback.ease_of_finding),
-            perceived_usefulness: Number(state.feedback.perceived_usefulness),
-            perceived_diversity: Number(state.feedback.perceived_diversity),
-            product_confidence: Number(state.feedback.product_confidence),
-            purchase_intention: Number(state.feedback.purchase_intention),
-            return_intention: Number(state.feedback.return_intention),
-            repeat_purchase_intention: Number(state.feedback.repeat_purchase_intention),
-            target_retrieval_outcome: state.feedback.target_retrieval_outcome,
             preferred_condition: state.feedback.preferred_condition,
-            condition_ratings: state.feedback.condition_ratings,
+            condition_ratings: conditionRatings,
+            background: state.feedback.background,
             comments: state.feedback.comments || '',
           },
         };

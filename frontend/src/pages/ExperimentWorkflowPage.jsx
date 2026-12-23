@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useExperimentSession } from '../hooks/useExperimentSession';
-import { getCategoryById } from '../data/categories';
+import { getCategoryById, CATEGORIES } from '../data/categories';
 import ProductSpecificationBuilder from '../components/experiment/ProductSpecificationBuilder';
 import StageInstructionModal from '../components/common/StageInstructionModal';
 import {
@@ -24,6 +24,7 @@ export default function ExperimentWorkflowPage() {
 
   const [hasConsented, setHasConsented] = useState(session.consentGiven);
   const [consentPending, setConsentPending] = useState(false);
+  const [generalCategory, setGeneralCategory] = useState(session.activeScenario?.isDynamic ? session.category : null);
 
   useEffect(() => {
     setHasConsented(session.consentGiven);
@@ -62,75 +63,25 @@ export default function ExperimentWorkflowPage() {
   // STEP 1: Participant Information and Informed Consent Screen
   if (!hasConsented) {
     return (
-      <div className="w-full max-w-[960px] mx-auto px-4 sm:px-8 py-10">
-        <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200 shadow-sm space-y-6">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-primary flex items-center justify-center border border-blue-100">
-              <FlaskConical size={24} />
-            </div>
-            <div>
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-primary">
-                Human-Evaluation Research Study
-              </span>
-              <h1 className="text-2xl font-bold text-slate-950 mt-0.5">
-                Participant Information &amp; Consent
-              </h1>
-            </div>
-          </div>
-
-          <div className="prose prose-slate text-sm text-slate-600 leading-relaxed space-y-3 pt-2 border-t border-slate-100">
-            <p>
-              You are invited to take part in an academic research study evaluating product discovery and search result rankings in online shopping.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-4 font-normal">
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                  <ShieldCheck size={16} className="text-primary" />
-                  <span>Anonymous Session</span>
-                </div>
-                <p className="text-xs text-slate-500">
-                  You are identified only by a randomized session ID ({session.sessionId}). The study application does not store names, email addresses, student IDs, or IP addresses in the experiment database.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                  <Info size={16} className="text-primary" />
-                  <span>Duration &amp; Procedure</span>
-                </div>
-                <p className="text-xs text-slate-500">
-                  Takes approximately 5–8 minutes. You will review or choose a product target, write a search query in your own words, compare three search experiences, and complete a short questionnaire.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-2 text-xs text-slate-600">
-              <div className="font-semibold text-slate-800 text-sm">What will be recorded:</div>
-              <ul className="list-disc list-inside space-y-1 pl-1">
-                <li>Your assigned product task or selected requirements.</li>
-                <li>The search query you write in your own words.</li>
-                <li>The retrieved product rankings across the three search experiences.</li>
-                <li>Your ratings and questionnaire responses.</li>
-              </ul>
-            </div>
-
-            <p className="text-xs text-slate-500 pt-1">
-              <strong>Voluntary Participation:</strong> Your participation is completely voluntary. You may decline or stop at any time by closing this tab or resetting your session.
-            </p>
-          </div>
-
-          <div className="pt-4 border-t border-slate-100 flex items-center justify-end">
-            <button
-              type="button"
-              onClick={handleConsentSubmit}
-              disabled={consentPending}
-              className="w-full sm:w-auto px-7 py-3 rounded-xl bg-primary hover:bg-blue-800 text-white font-semibold text-sm shadow-sm hover:shadow transition-all flex items-center justify-center gap-2"
-            >
-              <CheckCircle2 size={16} />
-              <span>I Understand &amp; Agree to Participate</span>
-            </button>
-          </div>
+      <div className="w-full max-w-xl mx-auto px-4 py-8">
+        <div className="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
+          <h1 className="text-2xl font-bold text-slate-950">Shopping search study</h1>
+          <p className="text-sm text-slate-700">Compare three shopping search experiences and give your feedback. This is a simulation; no payment or real purchase is involved.</p>
+          <ul className="text-sm text-slate-600 list-disc pl-5 space-y-1">
+            <li>For participants aged 18 and above.</li>
+            <li>Voluntary; your decision will not affect your marks.</li>
+            <li>Your search, choices and ratings are recorded for academic research. Do not enter personal details.</li>
+            <li>You may stop at any time by closing the page.</li>
+          </ul>
+          <details className="text-sm text-slate-600">
+            <summary className="cursor-pointer font-medium text-primary">More about the study and your data</summary>
+            <p className="mt-2">Prices, stock and fulfillment are simulated. Responses are associated with a randomly generated session ID, not a name or student number. Researcher access to responses is restricted. Closing the page does not delete information already recorded. Contact the study organizers with questions about participation or withdrawal.</p>
+          </details>
+          <button type="button" onClick={handleConsentSubmit} disabled={consentPending}
+            className="w-full px-5 py-3 rounded-xl bg-primary text-white font-semibold disabled:opacity-50">
+            {consentPending ? 'Starting…' : 'I am 18+ and agree to participate'}
+          </button>
+          <p className="text-xs text-slate-500 text-center">If you do not wish to participate, simply close this page.</p>
         </div>
       </div>
     );
@@ -153,30 +104,9 @@ export default function ExperimentWorkflowPage() {
       {/* Step Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono text-primary font-bold uppercase tracking-wider mb-1">
-            <span>Stage 01</span>
-            <span>·</span>
-            <span>
-              {isSpecificTask
-                ? 'Specific Product Search Task'
-                : 'General Product Requirements Task'}
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-950 tracking-tight">
-            {isSpecificTask
-              ? 'Specific Product Search Task'
-              : 'General Product Requirements Task'}
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-950">
+            {isSpecificTask ? 'Your target product' : 'Choose your product requirements'}
           </h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-            {isSpecificTask
-              ? 'You will be shown a target product and asked to search for it in your own words.'
-              : 'Choose the type of product and specifications you would be looking to buy, then search for it in your own words.'}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-mono text-slate-600 self-start md:self-auto shadow-2xs">
-          <ShieldCheck size={14} className="text-primary" />
-          <span>Participant: {session.sessionId}</span>
         </div>
       </div>
 
@@ -221,13 +151,6 @@ export default function ExperimentWorkflowPage() {
           )}
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
-            <div className="text-xs text-slate-500 flex items-center gap-1.5">
-              <Info size={14} className="text-primary shrink-0" />
-              <span>
-                Review the product details above, then continue to write your own search query.
-              </span>
-            </div>
-
             <button
               type="button"
               disabled={!session.activeScenario}
@@ -240,11 +163,16 @@ export default function ExperimentWorkflowPage() {
           </div>
         </div>
       ) : (
-        <ProductSpecificationBuilder
-          initialCategory={session.category || 'laptop'}
+        generalCategory ? <ProductSpecificationBuilder
+          initialCategory={generalCategory}
           initialSpecification={session.activeScenario?.isDynamic ? session.hiddenTargetConstraints : null}
           onConfirmSpecification={handleConfirmSpecification}
-        />
+        /> : <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {CATEGORIES.map(cat => <button type="button" key={cat.id} onClick={() => setGeneralCategory(cat.id)}
+            className="bg-white p-5 rounded-xl border border-slate-200 hover:border-primary flex flex-col items-center gap-2 font-semibold">
+            <CategoryIcon category={cat.id} size={26}/>{cat.name}
+          </button>)}
+        </div>
       )}
 
     </div>

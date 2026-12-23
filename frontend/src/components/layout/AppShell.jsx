@@ -26,22 +26,6 @@ export default function AppShell({ children }) {
   const isLocalBackend =
     activeBaseUrl.includes('localhost') || activeBaseUrl.includes('127.0.0.1');
 
-  // Auto-open the Participant Guide once when a participant starts on /experiment
-  useEffect(() => {
-    if (!location.pathname.startsWith('/experiment')) return;
-    const guideKey = getParticipantGuideStorageKey(session?.sessionId);
-    try {
-      if (typeof sessionStorage !== 'undefined') {
-        if (sessionStorage.getItem(guideKey) !== 'true') {
-          sessionStorage.setItem(guideKey, 'true');
-          setActiveModal('how-it-works');
-        }
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, [location.pathname, session?.sessionId]);
-
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 font-body-md text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
       <Header onOpenModal={(modalType) => setActiveModal(modalType)} />
@@ -113,7 +97,7 @@ export default function AppShell({ children }) {
       <footer className="w-full bg-white border-t border-slate-200 py-6 mt-16">
         {isExperimentRoute ? (
           <div className="max-w-[1440px] mx-auto px-4 sm:px-8 text-center text-slate-500 text-xs">
-            Academic Research Study · Anonymous Session
+            Academic Research Study
           </div>
         ) : (
           <div className="max-w-[1440px] mx-auto px-4 sm:px-8 flex flex-col md:flex-row items-center justify-between gap-4 text-slate-500 text-xs text-center md:text-left">

@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useExperimentSession } from '../hooks/useExperimentSession';
 import { formatINR, getCategoryById } from '../data/categories';
 import { ProductVisual } from '../components/common/CategoryIcon';
+import TargetBrief from '../components/experiment/TargetBrief';
 import StageInstructionModal from '../components/common/StageInstructionModal';
 import {
   ArrowRight,
@@ -13,7 +14,7 @@ import {
 
 export default function ComparisonPage() {
   const navigate = useNavigate();
-  const { session } = useExperimentSession();
+  const { session, updateConditionRating } = useExperimentSession();
 
   const resultsData = session.searchResults;
   const activeCategoryObj = getCategoryById(session.category);
@@ -37,13 +38,15 @@ export default function ComparisonPage() {
     );
   }
 
+  const ratings = session.feedback.condition_ratings;
+  const allChosen = resultsData.orderedColumns.every(col => ratings[col.conditionId]?.selectedProductId !== undefined);
   return (
     <div className="w-full max-w-[1360px] mx-auto px-4 sm:px-8 py-8 flex flex-col gap-6">
       <StageInstructionModal
         sessionId={session.sessionId}
         stageKey="comparison"
         title="What to do"
-        message="You are seeing results from three different versions of our search system. Compare the results as you would while shopping and decide which search experience was most useful to you. The system identities are hidden during the study."
+        message="For each system, select the product you would buy at the displayed price, or choose not to buy. Then continue to rate the results."
       />
 
       {/* Header */}
@@ -59,9 +62,7 @@ export default function ComparisonPage() {
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-950 tracking-tight">
             Compare Three Search Result Sets
           </h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-3xl">
-            Review the three sets of search results returned for your query. The system identities are hidden during the study.
-          </p>
+
         </div>
       </div>
 
@@ -77,18 +78,20 @@ export default function ComparisonPage() {
           <div className="text-xs text-slate-500 font-mono">
             Category: {activeCategoryObj.name}
           </div>
+          <TargetBrief session={session}/>
         </div>
 
         <div className="flex items-center gap-2 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono text-slate-600 self-start md:self-auto">
           <EyeOff size={14} className="text-slate-500" />
-          <span>Double-Blind Presentation Active</span>
+          <span>System identities hidden</span>
         </div>
       </div>
 
       {/* 3-Column Comparative Grid (Blinded System A, System B, System C) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {resultsData.orderedColumns.map((colSlot, colIdx) => {
-          const { displayLabel, variantLabel, data } = colSlot;
+          const { variantLabel, data, conditionId } = colSlot;
+          const selected = ratings[conditionId]?.selectedProductId;
           const results = data?.results || [];
 
           return (
@@ -105,16 +108,14 @@ export default function ComparisonPage() {
                     </span>
                     <div>
                       <h2 className="font-bold text-slate-900 text-sm">
-                        {variantLabel} ({displayLabel})
+                        {variantLabel}
                       </h2>
                       <div className="text-[10px] font-mono text-slate-400">
                         {results.length} Products Retrieved
                       </div>
                     </div>
                   </div>
-                  <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                    ~{data.executionTimeMs}ms
-                  </span>
+
                 </div>
 
                 {/* Ranked Product Results List */}
@@ -169,6 +170,11 @@ export default function ComparisonPage() {
                             <span className="text-[11px] text-slate-400">Standard</span>
                           )}
                         </div>
+                        <label className="flex items-center gap-2 cursor-pointer border rounded-lg p-2">
+                          <input type="radio" name={'choice-'+colIdx} checked={selected === product.product_id}
+                            disabled={session.feedback.submitted} onChange={() => updateConditionRating(conditionId, 'selectedProductId', product.product_id)}/>
+                          I would buy this product
+                        </label>
                       </article>
                     );
                   })}
@@ -177,7 +183,11 @@ export default function ComparisonPage() {
 
               {/* Column Footer */}
               <div className="mt-5 pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-400 text-center">
-                End of results
+                <label className="flex items-center gap-2 text-left text-sm text-slate-700 cursor-pointer">
+                  <input type="radio" name={'choice-'+colIdx} checked={selected === null}
+                    disabled={session.feedback.submitted} onChange={() => updateConditionRating(conditionId, 'selectedProductId', null)}/>
+                  I would not buy any of these products
+                </label>
               </div>
             </div>
           );
@@ -188,17 +198,18 @@ export default function ComparisonPage() {
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 mt-2">
         <div className="space-y-1 text-center sm:text-left">
           <div className="font-bold text-slate-900 text-sm">
-            Finished reviewing the search results?
+            Select a purchase decision for each system
           </div>
           <p className="text-xs text-slate-500">
-            Proceed to the survey to rate each search experience and share your feedback.
+            No real purchase will be made.
           </p>
         </div>
 
         <button
           type="button"
+          disabled={!allChosen}
           onClick={() => navigate('/feedback')}
-          className="px-7 py-3 rounded-xl bg-primary hover:bg-blue-800 text-white font-semibold text-sm shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 shrink-0 w-full sm:w-auto"
+          className="px-7 py-3 rounded-xl bg-primary hover:bg-blue-800 disabled:opacity-50 text-white font-semibold text-sm shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 shrink-0 w-full sm:w-auto"
         >
           <span>Continue to Feedback Survey</span>
           <ArrowRight size={16} />

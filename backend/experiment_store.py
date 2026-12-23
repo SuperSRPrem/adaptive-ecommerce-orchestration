@@ -3,12 +3,18 @@ import io
 import json
 import os
 import sqlite3
+import random
+from itertools import permutations
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB_PATH = os.path.join(BASE_DIR, "data", "experiments.db")
+MODES = ("baseline", "optimized", "orchestrated")
+STUDY_VERSION = "3"
+GROUPS = ("normal", "partner_recovery", "substitute_only", "general")
 
 
 class ExperimentStore:
@@ -16,7 +22,7 @@ class ExperimentStore:
 
     def __init__(self, db_path: Optional[str] = None):
         if db_path is None:
-            self.db_path = DEFAULT_DB_PATH
+            self.db_path = os.path.abspath(os.environ.get("EXPERIMENT_DB_PATH") or DEFAULT_DB_PATH)
         elif not os.path.isabs(db_path):
             if not os.path.exists(os.path.dirname(db_path)) and not os.path.exists(db_path):
                 self.db_path = os.path.join(BASE_DIR, db_path)
@@ -101,7 +107,56 @@ class ExperimentStore:
                 )
                 """
             )
+            conn.execute("""CREATE TABLE IF NOT EXISTS study_allocations (
+                session_id TEXT PRIMARY KEY, phase TEXT NOT NULL, group_id TEXT NOT NULL,
+                scenario_json TEXT NOT NULL, assignment_json TEXT NOT NULL,
+                consent_at TEXT NOT NULL
+            )""")
             conn.commit()
+
+    def allocate_session(self, session_id, scenarios, phase):
+        """Balance assignments within phase, keeping assignments stable on retries."""
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT * FROM study_allocations WHERE session_id=?", (session_id,)).fetchone()
+            if row:
+                return self._allocation(row)
+            if conn.execute("SELECT 1 FROM experiment_sessions WHERE session_id=?", (session_id,)).fetchone():
+                raise ValueError("Please start a new study session.")
+            existing = conn.execute("SELECT * FROM study_allocations WHERE phase=?", (phase,)).fetchall()
+            groups = Counter(r["group_id"] for r in existing)
+            group = random.choice([g for g in GROUPS if groups[g] == min(groups[g] for g in GROUPS)])
+            same_group = [r for r in existing if r["group_id"] == group]
+            orders = list(permutations(MODES))
+            counts = Counter(tuple(c["conditionId"] for c in json.loads(r["assignment_json"])["columns"]) for r in same_group)
+            order = random.choice([o for o in orders if counts[o] == min(counts[o] for o in orders)])
+            pool = [sc for sc in scenarios["specific"] if sc["scenario_type"] == group]
+            scenario = None
+            if group != "general":
+                scenario_counts = Counter(json.loads(r["scenario_json"])["id"] for r in same_group)
+                scenario = random.choice([sc for sc in pool if scenario_counts[sc["id"]] == min(scenario_counts[x["id"]] for x in pool)])
+            assignment = {"randomized": True, "blindedMode": True, "columns": [
+                {"displayLabel": f"Search Experience {letter}", "variantLabel": f"System {letter}",
+                 "shortCode": f"exp_{letter.lower()}", "conditionId": mode}
+                for letter, mode in zip("ABC", order)]}
+            now = self._now_iso()
+            conn.execute("INSERT INTO experiment_sessions (session_id, consent_given, started_at, updated_at) VALUES (?,1,?,?)", (session_id, now, now))
+            conn.execute("INSERT INTO study_allocations VALUES (?,?,?,?,?,?)",
+                         (session_id, phase, group, json.dumps(scenario), json.dumps(assignment), now))
+            return self._allocation(conn.execute("SELECT * FROM study_allocations WHERE session_id=?", (session_id,)).fetchone())
+
+    @staticmethod
+    def _allocation(row):
+        return {"session_id": row["session_id"], "phase": row["phase"], "group": row["group_id"],
+                "scenario": json.loads(row["scenario_json"]), "assignment": json.loads(row["assignment_json"]),
+                "consent_at": row["consent_at"], "study_version": STUDY_VERSION}
+
+    def get_allocation(self, session_id):
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM study_allocations WHERE session_id=?", (session_id,)).fetchone()
+            if not row:
+                raise ValueError("Please agree to participate before searching.")
+            return self._allocation(row)
 
     @staticmethod
     def _now_iso() -> str:
@@ -175,23 +230,6 @@ class ExperimentStore:
         results_by_mode = payload.get("results_by_mode", {})
         evaluations_by_mode = payload.get("evaluations_by_mode", {})
 
-        def compact_results(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-            compact = []
-            for rank_idx, item in enumerate(items or [], start=1):
-                compact.append(
-                    {
-                        "rank": item.get("rank", rank_idx),
-                        "product_id": item.get("product_id"),
-                        "product_title": item.get("product_title"),
-                        "product_brand": item.get("product_brand"),
-                        "source": item.get("source"),
-                        "final_price": item.get("final_price", item.get("price")),
-                        "score": item.get("score"),
-                        "constraint_match": item.get("constraint_match"),
-                    }
-                )
-            return compact
-
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             session = conn.execute("SELECT consent_given, status FROM experiment_sessions WHERE session_id = ?", (session_id,)).fetchone()
@@ -199,6 +237,8 @@ class ExperimentStore:
                 raise ValueError("Consent must be recorded before logging a task.")
             if session["status"] == "completed":
                 raise ValueError("This session has already been completed.")
+            if payload.get("server_numbered"):
+                payload = {**payload, "task_number": conn.execute("SELECT COALESCE(MAX(task_number),0)+1 FROM experiment_tasks WHERE session_id=?", (session_id,)).fetchone()[0]}
             existing = conn.execute("SELECT id, scenario_id, query, created_at FROM experiment_tasks WHERE session_id = ? AND task_number = ? ORDER BY id LIMIT 1", (session_id, int(payload.get("task_number", 1)))).fetchone()
             if existing is not None:
                 if existing["scenario_id"] != payload["scenario_id"] or existing["query"] != payload["query"]:
@@ -233,9 +273,9 @@ class ExperimentStore:
                     str(payload["query"]),
                     json.dumps(payload.get("hidden_target", {})),
                     json.dumps(payload.get("assignment", {})),
-                    json.dumps(compact_results(results_by_mode.get("baseline", []))),
-                    json.dumps(compact_results(results_by_mode.get("optimized", []))),
-                    json.dumps(compact_results(results_by_mode.get("orchestrated", []))),
+                    json.dumps(results_by_mode.get("baseline", [])),
+                    json.dumps(results_by_mode.get("optimized", [])),
+                    json.dumps(results_by_mode.get("orchestrated", [])),
                     json.dumps(evaluations_by_mode.get("baseline", {})),
                     json.dumps(evaluations_by_mode.get("optimized", {})),
                     json.dumps(evaluations_by_mode.get("orchestrated", {})),
@@ -265,6 +305,83 @@ class ExperimentStore:
             "session_id": session_id,
             "recorded_at": now,
         }
+
+    def record_study_submission(self, payload):
+        """Use the immutable server-recorded task, never client-supplied results or evaluation."""
+        session_id = payload["session_id"]
+        now = self._now_iso()
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            allocation = conn.execute("SELECT * FROM study_allocations WHERE session_id=?", (session_id,)).fetchone()
+            if not allocation:
+                raise ValueError("Consent must be recorded before submitting.")
+            existing = conn.execute("SELECT submission_id, submitted_at FROM experiment_submissions WHERE session_id=?", (session_id,)).fetchone()
+            if existing:
+                return {"status": "recorded", "session_id": session_id, "submission_id": existing["submission_id"], "recorded_at": existing["submitted_at"]}
+            task = conn.execute("SELECT * FROM experiment_tasks WHERE session_id=? AND id=?", (session_id, payload["task_id"])).fetchone()
+            if not task:
+                raise ValueError("No matching recorded search task.")
+            latest = conn.execute("SELECT MAX(id) FROM experiment_tasks WHERE session_id=?", (session_id,)).fetchone()[0]
+            if task["id"] != latest:
+                raise ValueError("Please rate the most recent search results.")
+            ratings = payload["questionnaire"]["condition_ratings"]
+            results = {m: json.loads(task[f"{m}_results_json"]) for m in MODES}
+            evaluations = {m: json.loads(task[f"{m}_eval_json"]) for m in MODES}
+            target = json.loads(task["hidden_target_json"])
+            selections = {}
+            for mode in MODES:
+                choice = ratings[mode]["selectedProductId"]
+                if choice is None:
+                    selections[mode] = {"selected": False}
+                else:
+                    match = next(((i, p) for i, p in enumerate(results[mode], 1) if p["product_id"] == choice), None)
+                    if match is None:
+                        raise ValueError("Selected product was not in the recorded results.")
+                    rank, product = match
+                    selections[mode] = {"selected": True, "product_id": choice, "rank": rank,
+                        "price": product.get("final_price", product.get("price")), "source": product.get("source"),
+                        "exact_target": choice == target.get("target_product_id") if task["search_type"] == "specific" else None,
+                        "constraint_match_percent": None}
+                    if task["search_type"] == "general":
+                        selections[mode]["constraint_match_percent"] = evaluations[mode].get("product_match_percent", {}).get(choice)
+            q = payload["questionnaire"]
+            meta = {**ratings, "_study_version": STUDY_VERSION, "_phase": allocation["phase"],
+                    "_group": allocation["group_id"], "_background": q["background"], "_choices": selections,
+                    "_task_id": task["id"]}
+            # Legacy non-null columns use zero/empty only as internal missing-value markers.
+            # v3 reports/export deliberately omit these discontinued overall ratings.
+            cursor = conn.execute("""INSERT INTO experiment_submissions (
+                session_id,search_type,scenario_id,category,query,hidden_target_json,assignment_json,
+                results_summary_json,evaluations_json,all_tasks_json,
+                overall_satisfaction,perceived_relevance,ease_of_finding,perceived_usefulness,
+                perceived_diversity,product_confidence,purchase_intention,return_intention,repeat_purchase_intention,
+                target_retrieval_outcome,preferred_condition,condition_ratings_json,comments,submitted_at
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (session_id,task["search_type"],task["scenario_id"],task["category"],task["query"],task["hidden_target_json"],
+                 task["assignment_json"],json.dumps(results),json.dumps(evaluations),json.dumps([{"task_id":task["id"]}]),
+                 0,0,0,0,0,0,0,0,0,"",q["preferred_condition"],json.dumps(meta),q.get("comments",""),now))
+            conn.execute("UPDATE experiment_sessions SET completed_at=?, updated_at=?, status='completed' WHERE session_id=?", (now, now, session_id))
+            return {"status":"recorded","session_id":session_id,"submission_id":cursor.lastrowid,"recorded_at":now}
+
+    def _filtered_records(self, version=None, phase=None):
+        with self._connect() as conn:
+            sessions = conn.execute("SELECT * FROM experiment_sessions").fetchall()
+            tasks = conn.execute("SELECT * FROM experiment_tasks").fetchall()
+            submissions = conn.execute("SELECT * FROM experiment_submissions ORDER BY submission_id DESC").fetchall()
+            allocations = conn.execute("SELECT * FROM study_allocations").fetchall()
+        if version is None:
+            return sessions, tasks, submissions
+        allowed = {r["session_id"] for r in allocations if version == STUDY_VERSION and r["phase"] == phase}
+        if version in ("2", "legacy"):
+            allocated = {r["session_id"] for r in allocations}
+            allowed = {
+                r["session_id"] for r in submissions
+                if r["session_id"] not in allocated
+                and json.loads(r["condition_ratings_json"] or "{}").get("_study_version", "legacy") == version
+            }
+        return ([r for r in sessions if r["session_id"] in allowed],
+                [r for r in tasks if r["session_id"] in allowed],
+                [r for r in submissions if r["session_id"] in allowed])
 
     def record_submission(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         now = self._now_iso()
@@ -372,13 +489,8 @@ class ExperimentStore:
             "recorded_at": now,
         }
 
-    def get_summary(self) -> Dict[str, Any]:
-        with self._connect() as conn:
-            sessions = conn.execute("SELECT * FROM experiment_sessions").fetchall()
-            tasks = conn.execute("SELECT * FROM experiment_tasks").fetchall()
-            submissions = conn.execute(
-                "SELECT * FROM experiment_submissions ORDER BY submission_id DESC"
-            ).fetchall()
+    def get_summary(self, version=None, phase=None) -> Dict[str, Any]:
+        sessions, tasks, submissions = self._filtered_records(version, phase)
 
         total_sessions = len(sessions)
         completed_sessions = sum(1 for s in sessions if s["status"] == "completed")
@@ -398,7 +510,7 @@ class ExperimentStore:
         questionnaire_means: Dict[str, Optional[float]] = {}
         for key in likert_keys:
             if submissions:
-                vals = [float(sub[key]) for sub in submissions if sub[key] is not None]
+                vals = [float(sub[key]) for sub in submissions if sub[key] is not None and 1 <= sub[key] <= 5]
                 questionnaire_means[key] = round(sum(vals) / len(vals), 2) if vals else None
             else:
                 questionnaire_means[key] = None
@@ -464,6 +576,7 @@ class ExperimentStore:
         condition_eval_summary: Dict[str, Dict[str, Any]] = {}
         for mode in ("baseline", "optimized", "orchestrated"):
             success_vals = []
+            specific_success, general_success = [], []
             mrr_vals = []
             constraint_match_vals = []
 
@@ -472,7 +585,9 @@ class ExperimentStore:
                 if not m_eval:
                     continue
                 if "target_success" in m_eval:
-                    success_vals.append(100.0 if m_eval["target_success"] else 0.0)
+                    success = 100.0 if m_eval["target_success"] else 0.0
+                    success_vals.append(success)
+                    (specific_success if rec["search_type"] == "specific" else general_success).append(success)
                 if rec["search_type"] == "specific" and "reciprocal_rank" in m_eval:
                     mrr_vals.append(float(m_eval["reciprocal_rank"]))
                 if rec["search_type"] == "general" and "best_match_percent" in m_eval:
@@ -483,6 +598,8 @@ class ExperimentStore:
                 "target_success_rate": round(sum(success_vals) / len(success_vals), 1)
                 if success_vals
                 else None,
+                "specific_hit_at_5": round(sum(specific_success)/len(specific_success), 1) if specific_success else None,
+                "general_full_match_at_5": round(sum(general_success)/len(general_success), 1) if general_success else None,
                 "mean_reciprocal_rank": round(sum(mrr_vals) / len(mrr_vals), 3)
                 if mrr_vals
                 else None,
@@ -493,6 +610,17 @@ class ExperimentStore:
                 else None,
             }
 
+        condition_outcome_counts = {m: {"exact": 0, "alternative": 0, "none": 0} for m in MODES}
+        condition_choice_counts = {m: {"selected": 0, "none": 0} for m in MODES}
+        for sub in submissions:
+            ratings = json.loads(sub["condition_ratings_json"] or "{}")
+            for mode in MODES:
+                outcome = ratings.get(mode, {}).get("targetRetrievalOutcome")
+                if outcome in condition_outcome_counts[mode]:
+                    condition_outcome_counts[mode][outcome] += 1
+                selection = ratings.get("_choices", {}).get(mode)
+                if selection is not None:
+                    condition_choice_counts[mode]["selected" if selection["selected"] else "none"] += 1
         recent_submissions = []
         for sub in submissions[:25]:
             recent_submissions.append(
@@ -512,6 +640,7 @@ class ExperimentStore:
             )
 
         return {
+            "study_version": version, "study_phase": phase,
             "total_sessions": total_sessions,
             "completed_sessions": completed_sessions,
             "incomplete_sessions": incomplete_sessions,
@@ -521,18 +650,23 @@ class ExperimentStore:
             "preferred_condition_counts": preferred_counts,
             "retrieval_outcome_counts": retrieval_outcome_counts,
             "condition_rating_means": condition_rating_means,
+            "condition_outcome_counts": condition_outcome_counts,
+            "condition_choice_counts": condition_choice_counts,
             "condition_evaluation_summary": condition_eval_summary,
             "recent_submissions": recent_submissions,
         }
 
-    def export_csv(self) -> str:
-        with self._connect() as conn:
-            submissions = conn.execute(
-                "SELECT * FROM experiment_submissions ORDER BY submission_id ASC"
-            ).fetchall()
+    def export_csv(self, version=None, phase=None) -> str:
+        _, _, submissions = self._filtered_records(version, phase)
+        submissions = list(reversed(submissions))
 
         output = io.StringIO()
         writer = csv.writer(output)
+        def safe_text(value):
+            value = str(value or "")
+            if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
+                return "'" + value
+            return value
 
         headers = [
             "submission_id",
@@ -577,8 +711,11 @@ class ExperimentStore:
             "system_c_mode",
         ]
         modes = ("baseline", "optimized", "orchestrated")
-        extra_metrics = ("perceivedRelevance", "easeOfFinding", "returnIntention", "repeatPurchaseIntention", "targetRetrievalOutcome")
+        extra_metrics = ("perceivedRelevance", "easeOfFinding", "returnIntention", "repeatPurchaseIntention", "targetRetrievalOutcome", "perceivedDiversity", "purchaseIntention")
         headers.extend(f"{mode}_{metric}" for mode in modes for metric in extra_metrics)
+        headers.extend(["study_phase", "scenario_group", "age_group", "shopping_frequency", "electronics_experience", "search_familiarity", "task_id"])
+        for mode in modes:
+            headers.extend(f"{mode}_{key}" for key in ("reciprocal_rank", "constraint_match_percent", "selected", "selected_product_id", "selected_rank", "selected_price", "selected_source", "selected_exact_target", "selected_constraint_match_percent", "server_execution_ms", "orchestration_triggered", "ranked_results_json"))
         writer.writerow(headers)
 
         for sub in submissions:
@@ -612,6 +749,14 @@ class ExperimentStore:
                 else "predefined_scenario"
             )
 
+            is_v3 = cond_ratings.get("_study_version") == STUDY_VERSION
+            background = cond_ratings.get("_background", {})
+            choices = cond_ratings.get("_choices", {})
+            additional = [cond_ratings.get("_phase"), cond_ratings.get("_group"), *(background.get(k) for k in ("age_group", "shopping_frequency", "electronics_experience", "search_familiarity")), cond_ratings.get("_task_id")]
+            for mode in modes:
+                e = evals.get(mode, {})
+                c = choices.get(mode, {})
+                additional.extend([e.get("reciprocal_rank"), e.get("best_match_percent"), c.get("selected"), c.get("product_id"), c.get("rank"), c.get("price"), c.get("source"), c.get("exact_target"), c.get("constraint_match_percent"), e.get("server_execution_ms"), e.get("orchestration_triggered"), json.dumps(results_summary.get(mode, []))])
             writer.writerow(
                 [
                     sub["submission_id"],
@@ -621,38 +766,39 @@ class ExperimentStore:
                     sub["search_type"],
                     sub["scenario_id"],
                     sub["category"],
-                    sub["query"],
+                    safe_text(sub["query"]),
                     sub["hidden_target_json"],
                     b_succ,
                     b_rank,
-                    b_metric,
+                    None if is_v3 else b_metric,
                     b_ids,
                     o_succ,
                     o_rank,
-                    o_metric,
+                    None if is_v3 else o_metric,
                     o_ids,
                     x_succ,
                     x_rank,
-                    x_metric,
+                    None if is_v3 else x_metric,
                     x_ids,
-                    sub["overall_satisfaction"],
-                    sub["perceived_relevance"],
-                    sub["ease_of_finding"],
-                    sub["perceived_usefulness"],
-                    sub["perceived_diversity"],
-                    sub["product_confidence"],
-                    sub["purchase_intention"],
-                    sub["return_intention"],
-                    sub["repeat_purchase_intention"],
-                    sub["target_retrieval_outcome"],
+                    None if is_v3 else sub["overall_satisfaction"],
+                    None if is_v3 else sub["perceived_relevance"],
+                    None if is_v3 else sub["ease_of_finding"],
+                    None if is_v3 else sub["perceived_usefulness"],
+                    None if is_v3 else sub["perceived_diversity"],
+                    None if is_v3 else sub["product_confidence"],
+                    None if is_v3 else sub["purchase_intention"],
+                    None if is_v3 else sub["return_intention"],
+                    None if is_v3 else sub["repeat_purchase_intention"],
+                    None if is_v3 else sub["target_retrieval_outcome"],
                     sub["preferred_condition"],
                     cond_ratings.get("baseline", {}).get("overallSatisfaction"),
                     cond_ratings.get("optimized", {}).get("overallSatisfaction"),
                     cond_ratings.get("orchestrated", {}).get("overallSatisfaction"),
-                    sub["comments"],
+                    safe_text(sub["comments"]),
                     cond_ratings.get("_study_version", "legacy"),
                     *assigned_modes,
                     *(cond_ratings.get(mode, {}).get(metric) for mode in modes for metric in extra_metrics),
+                    *additional,
                 ]
             )
 

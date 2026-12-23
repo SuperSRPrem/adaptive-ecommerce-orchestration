@@ -448,26 +448,12 @@ export async function executeControlledComparison({
 /**
  * 7. Experiment Persistence Endpoints
  */
-export async function upsertExperimentSession({
-  session_id,
-  consent_given = true,
-  status = 'in_progress',
-}) {
-  return requestJson('/experiments/session', {
-    method: 'POST',
-    body: JSON.stringify({
-      session_id,
-      consent_given,
-      status,
-    }),
-  });
+export async function upsertExperimentSession(payload) {
+  return requestJson('/experiments/session', { method: 'POST', body: JSON.stringify(payload) });
 }
 
-export async function logExperimentTask(taskPayload) {
-  return requestJson('/experiments/task', {
-    method: 'POST',
-    body: JSON.stringify(taskPayload),
-  });
+export async function runStudyExperiment(payload) {
+  return requestJson('/experiments/run', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 60000 });
 }
 
 export const LOCAL_BACKUP_STORAGE_KEY = 'searchlab_experiment_submissions_backup_v1';
@@ -478,23 +464,21 @@ export async function submitExperimentQuestionnaire(submissionPayload) {
     body: JSON.stringify(submissionPayload),
   });
 
-  // Also keep a browser backup copy for safety
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      const existingRaw = window.localStorage.getItem(LOCAL_BACKUP_STORAGE_KEY);
-      const existing = existingRaw ? JSON.parse(existingRaw) : [];
-      existing.push({ ...submissionPayload, serverResponse: response });
-      window.localStorage.setItem(LOCAL_BACKUP_STORAGE_KEY, JSON.stringify(existing));
-    }
-  } catch {
-    // ignore storage errors
-  }
-
   return response;
 }
 
-export async function fetchExperimentSummary() {
-  return requestJson('/experiments/summary', { method: 'GET' });
+export async function fetchExperimentSummary(token, version = '3', phase = 'pilot') {
+  return requestJson(`/experiments/summary?version=${version}&phase=${phase}`, { method: 'GET', headers: { Authorization: `Bearer ${token}` } });
+}
+export async function downloadExperimentCsv(token, version, phase) {
+  const res = await fetch(`${getExperimentCsvExportUrl()}?version=${version}&phase=${phase}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error('Unable to export responses. Check your researcher access key.');
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `human_evaluation_${version}_${phase}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function getExperimentCsvExportUrl() {

@@ -355,7 +355,7 @@ test('Fixed per-session column blinding covers all 6 permutations, preserves ass
   delete globalThis.window;
 });
 
-test('Participant task assignment supports 50/50 specific vs general tasks, never prefills reference_query, and preserves 5-point Likert wording', () => {
+test('Task setup never prefills reference_query and per-system ratings use five labeled options', () => {
   // 1. 50/50 assignment function can produce both specific and general
   assert.equal(assignParticipantTaskType(() => 0.2), 'specific');
   assert.equal(assignParticipantTaskType(() => 0.8), 'general');
@@ -407,22 +407,16 @@ test('Participant task assignment supports 50/50 specific vs general tasks, neve
   assert.deepEqual(afterSpec.hiddenTargetConstraints, { brand: 'Dell', ram_gb: 16, max_price: 85000 });
   assert.equal(afterSpec.userQuery, '');
 
-  // 4. Verify FeedbackPage.jsx has the updated repeat_purchase_intention question and 1-5 endpoints
-  const feedbackSource = fs.readFileSync(
-    path.join(__dirname, '../src/pages/FeedbackPage.jsx'),
-    'utf8'
-  );
-  assert.ok(
-    feedbackSource.includes(
-      'If you needed another product in the future, how likely would you be to make another purchase through this platform?'
-    ),
-    'FeedbackPage.jsx must include the exact repeat_purchase_intention question'
-  );
-  assert.ok(
-    feedbackSource.includes("lowLabel: '1 — Very Unlikely'") &&
-      feedbackSource.includes("highLabel: '5 — Very Likely'"),
-    'FeedbackPage.jsx must use 1 — Very Unlikely and 5 — Very Likely endpoints for repeat_purchase_intention'
-  );
+  // Current questionnaire asks the same seven questions separately for all systems.
+  const ratingSource = fs.readFileSync(path.join(__dirname, '../src/components/feedback/RatingControl.jsx'), 'utf8');
+  assert.ok(ratingSource.includes('If you made a purchase using this system, how likely would you be to use it for another purchase in the future?'));
+  assert.ok(ratingSource.includes("'Very unlikely'") && ratingSource.includes("'Very likely'"));
+  assert.ok(ratingSource.includes("key: 'perceivedDiversity'") && ratingSource.includes("key: 'purchaseIntention'"));
+  const allocated = sessionReducer(specificState, {type: 'ALLOCATE_STUDY', payload: {scenario: null, phase: 'pilot', assignment: createAssignment(), consent_at: 'test'}});
+  assert.equal(allocated.searchType, 'general');
+  assert.equal(allocated.activeScenario, null);
+  assert.equal(sessionReducer(allocated, {type:'SET_SEARCH_TYPE',payload:'specific'}).searchType, 'general');
+
 });
 
 test('Session state persistence, cross-category target selection, and full session reset work cleanly', () => {

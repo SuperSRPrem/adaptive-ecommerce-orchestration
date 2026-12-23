@@ -31,7 +31,7 @@ import {
 import {
   checkBackendHealth,
   fetchExperimentSummary,
-  getExperimentCsvExportUrl,
+  downloadExperimentCsv,
   getApiBaseUrl,
   searchProducts,
   fetchScenarios,
@@ -47,7 +47,7 @@ const LIKERT_METRICS = [
   { key: 'perceived_diversity', label: 'Perceived Diversity', desc: 'Variety of brands and specifications shown' },
   { key: 'product_confidence', label: 'Product Confidence', desc: 'Confidence that target exists in catalog' },
   { key: 'purchase_intention', label: 'Purchase Intention', desc: 'Likelihood of completing a simulated purchase' },
-  { key: 'return_intention', label: 'Return Intention Risk', desc: 'Perceived risk of returning if purchased (lower is better)' },
+  { key: 'return_intention', label: 'Future Use Intention', desc: 'Likelihood of using the search system again (higher is more favorable)' },
   { key: 'repeat_purchase_intention', label: 'Repeat Purchase', desc: 'Likelihood of making another purchase through the platform' },
 ];
 
@@ -59,6 +59,10 @@ export default function ResearcherPage() {
   const [summaryError, setSummaryError] = useState(null);
   const [lastRefreshed, setLastRefreshed] = useState(null);
   const [autoRefresh, setAutoRefresh] = useState(false);
+  const [accessKey, setAccessKey] = useState('');
+  const [keyInput, setKeyInput] = useState('');
+  const [studyVersion, setStudyVersion] = useState('3');
+  const [studyPhase, setStudyPhase] = useState('pilot');
 
   // Trace Inspector states
   const [inspectorCategory, setInspectorCategory] = useState('laptop');
@@ -87,13 +91,14 @@ export default function ResearcherPage() {
     try {
       const [hRes, sRes] = await Promise.all([
         checkBackendHealth(),
-        fetchExperimentSummary().catch((e) => ({ error: e.message })),
+        accessKey ? fetchExperimentSummary(accessKey, studyVersion, studyPhase).catch((e) => ({ error: e.message })) : Promise.resolve(null),
       ]);
       setHealth(hRes);
       if (sRes && !sRes.error) {
         setSummary(sRes);
       } else {
-        setSummaryError(sRes?.error || 'Failed to fetch summary');
+        setSummary(null);
+        setSummaryError(sRes?.error || null);
       }
       setLastRefreshed(new Date().toLocaleTimeString());
     } catch (err) {
@@ -101,7 +106,7 @@ export default function ResearcherPage() {
     } finally {
       setLoadingSummary(false);
     }
-  }, []);
+  }, [accessKey, studyVersion, studyPhase]);
 
   useEffect(() => {
     refreshAll();
@@ -165,7 +170,10 @@ export default function ResearcherPage() {
     }
   };
 
-  const csvDownloadUrl = getExperimentCsvExportUrl();
+  const exportCsv = async () => {
+    try { await downloadExperimentCsv(accessKey, studyVersion, studyPhase); }
+    catch (error) { setSummaryError(error.message); }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 pb-20">
@@ -210,16 +218,12 @@ export default function ResearcherPage() {
                 Refresh
               </button>
 
-              <a
-                href={csvDownloadUrl}
-                download="human_evaluation_results.csv"
-                target="_blank"
-                rel="noreferrer"
+              <button type="button" onClick={exportCsv} disabled={!accessKey || !summary}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-500 shadow-sm transition-colors"
               >
                 <ArrowDownToLine className="w-3.5 h-3.5" />
                 Export CSV Dataset
-              </a>
+              </button>
             </div>
           </div>
 
@@ -243,7 +247,7 @@ export default function ResearcherPage() {
 
               <div className="flex items-center gap-1.5">
                 <Database className="w-3.5 h-3.5 text-slate-400" />
-                <span>Store: <code className="text-slate-300">data/experiments.db</code> (SQLite)</span>
+                <span>Store: SQLite</span>
               </div>
             </div>
 
@@ -255,13 +259,30 @@ export default function ResearcherPage() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <form onSubmit={e => { e.preventDefault(); setSummary(null); setAccessKey(keyInput); }}
+          className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end gap-3">
+          <label className="text-sm font-medium flex flex-col gap-1">Researcher access key
+            <input type="password" autoComplete="off" value={keyInput} onChange={e => setKeyInput(e.target.value)} className="border rounded p-2"/>
+          </label>
+          <button type="submit" className="bg-primary rounded-lg text-white px-4 py-2">Unlock responses</button>
+          <label className="text-sm font-medium flex flex-col gap-1">Study version
+            <select value={studyVersion} onChange={e => { setSummary(null); setStudyVersion(e.target.value); }} className="border rounded p-2">
+              <option value="3">Current questionnaire (v3)</option><option value="2">Previous questionnaire (v2)</option><option value="legacy">Legacy questionnaire</option>
+            </select>
+          </label>
+          <label className="text-sm font-medium flex flex-col gap-1">Dataset
+            <select value={studyPhase} disabled={studyVersion !== '3'} onChange={e => { setSummary(null); setStudyPhase(e.target.value); }} className="border rounded p-2">
+              <option value="pilot">Pilot</option><option value="main">Main study</option>
+            </select>
+          </label>
+        </form>
         {summaryError && (
           <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold">Notice: Live experiment database is empty or resetting</p>
               <p className="text-xs text-amber-700 mt-0.5">
-                {summaryError}. If no participants have completed the study yet, execute an evaluation run or run the diagnostic query below.
+                {summaryError}. Check the researcher key and selected dataset.
               </p>
             </div>
           </div>
@@ -345,7 +366,13 @@ export default function ResearcherPage() {
             </div>
 
             <div className="space-y-3 pt-1">
-              {LIKERT_METRICS.map((m) => {
+              {studyVersion === '3' ? <div className="overflow-x-auto">
+                <table className="w-full text-xs"><thead><tr><th className="text-left">Metric</th>{['baseline','optimized','orchestrated'].map(m => <th key={m}>{m}</th>)}</tr></thead>
+                <tbody>{[['overallSatisfaction','Satisfaction'],['perceivedRelevance','Relevance'],['perceivedDiversity','Diversity'],['easeOfFinding','Ease of finding'],['purchaseIntention','Purchase intention'],['returnIntention','Future usage'],['repeatPurchaseIntention','Future purchase']].map(([key,label]) =>
+                  <tr key={key}><td className="py-2">{label}</td>{['baseline','optimized','orchestrated'].map(m => <td key={m} className="text-center">{summary?.condition_rating_means?.[m]?.[key] ?? '—'}</td>)}</tr>)}
+                  <tr><td className="py-2">Simulated purchase choices</td>{['baseline','optimized','orchestrated'].map(m => <td key={m} className="text-center">{summary?.condition_choice_counts?.[m]?.selected ?? '—'}</td>)}</tr>
+                </tbody></table>
+              </div> : LIKERT_METRICS.map((m) => {
                 const meanVal = summary?.questionnaire_means?.[m.key];
                 const pct = meanVal ? (meanVal / 5) * 100 : 0;
                 return (
@@ -437,7 +464,12 @@ export default function ResearcherPage() {
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 Participant Target Retrieval Outcome
               </h3>
-              {(() => {
+              {studyVersion === '3' ? <div className="space-y-3 text-xs">
+                {['baseline','optimized','orchestrated'].map(mode => <div key={mode}>
+                  <strong className="capitalize">{mode}</strong>
+                  <p>Exact / full match: {summary?.condition_outcome_counts?.[mode]?.exact ?? '—'} · Alternative: {summary?.condition_outcome_counts?.[mode]?.alternative ?? '—'} · None: {summary?.condition_outcome_counts?.[mode]?.none ?? '—'}</p>
+                </div>)}
+              </div> : (() => {
                 const outcomes = summary?.retrieval_outcome_counts || {
                   exact: 0,
                   alternative: 0,
@@ -499,7 +531,7 @@ export default function ResearcherPage() {
               <thead>
                 <tr className="bg-slate-100/70 border-b border-slate-200 text-slate-600 uppercase font-semibold">
                   <th className="py-3 px-4">Search Pipeline Mode</th>
-                  <th className="py-3 px-4 text-center">Target Success Rate (Top 5)</th>
+                  <th className="py-3 px-4 text-center">Specific Hit@5 / General Full Match@5</th>
                   <th className="py-3 px-4 text-center">Mean Reciprocal Rank (MRR)</th>
                   <th className="py-3 px-4 text-center">Constraint Match %</th>
                   <th className="py-3 px-4 text-center">Participant Preference</th>
@@ -550,9 +582,7 @@ export default function ResearcherPage() {
                         <p className="text-slate-500 text-[11px] mt-0.5">{row.desc}</p>
                       </td>
                       <td className="py-3.5 px-4 text-center font-mono font-bold text-slate-900">
-                        {mSummary.target_success_rate !== null && mSummary.target_success_rate !== undefined
-                          ? `${mSummary.target_success_rate}%`
-                          : '—'}
+                        {mSummary.specific_hit_at_5 == null ? '—' : mSummary.specific_hit_at_5 + '%'} / {mSummary.general_full_match_at_5 == null ? '—' : mSummary.general_full_match_at_5 + '%'}
                       </td>
                       <td className="py-3.5 px-4 text-center font-mono text-slate-900">
                         {mSummary.mean_reciprocal_rank !== null && mSummary.mean_reciprocal_rank !== undefined
@@ -971,13 +1001,11 @@ export default function ResearcherPage() {
                 Last recorded submissions from SQLite database (N = {summary?.recent_submissions?.length || 0})
               </p>
             </div>
-            <a
-              href={csvDownloadUrl}
-              download="human_evaluation_results.csv"
+            <button type="button" onClick={exportCsv} disabled={!accessKey || !summary}
               className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1"
             >
               Export CSV <ChevronRight className="w-3.5 h-3.5" />
-            </a>
+            </button>
           </div>
 
           <div className="overflow-x-auto">

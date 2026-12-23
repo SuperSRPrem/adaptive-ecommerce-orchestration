@@ -83,7 +83,7 @@ export default function QueryPage() {
         sessionId={session.sessionId}
         stageKey="query"
         title="What to do"
-        message="Write your search query as if you were a customer looking for the product or specifications you just selected. Next, you’ll compare the search results returned for your query."
+        message="Type the search you would normally use to find your target product or chosen specifications. Do not include personal information."
       />
 
       {/* Step Header */}
@@ -99,15 +99,6 @@ export default function QueryPage() {
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-950 tracking-tight">
             Write Your Search Query
           </h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-            {isSpecificTask
-              ? 'You will be shown a target product and asked to search for it in your own words.'
-              : 'Choose the type of product and specifications you would be looking to buy, then search for it in your own words.'}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-mono text-slate-600 shadow-2xs">
-          <span>Session: {session.sessionId}</span>
         </div>
       </div>
 
@@ -299,7 +290,7 @@ export default function QueryPage() {
         <div className="p-3.5 rounded-xl bg-slate-50 text-xs text-slate-600 flex items-start gap-2 border border-slate-100">
           <Lock size={15} className="text-slate-400 shrink-0 mt-0.5" />
           <span>
-            Target privacy: Only your search query is used during retrieval. The target information is used only after results are returned for evaluation.
+            Use your own words and do not include personal information.
           </span>
         </div>
 
