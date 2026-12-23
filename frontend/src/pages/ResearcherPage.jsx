@@ -122,7 +122,7 @@ export default function ResearcherPage() {
     const found = scenariosList.find((s) => s.id === scId);
     if (found) {
       setInspectorCategory(found.category || 'laptop');
-      setInspectorType(found.type || 'general');
+      setInspectorType(found.search_type || 'general');
       setInspectorQuery(found.reference_query || found.description || '');
     }
   };
@@ -361,9 +361,7 @@ export default function ResearcherPage() {
                     <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
-                          m.key === 'return_intention'
-                            ? 'bg-amber-500'
-                            : meanVal && meanVal >= 4.0
+                          meanVal && meanVal >= 4.0
                             ? 'bg-emerald-500'
                             : 'bg-blue-600'
                         }`}
@@ -376,8 +374,8 @@ export default function ResearcherPage() {
             </div>
 
             <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-              <span>Higher score = better (except Return Intention Risk)</span>
-              <span>Validated research survey dimensions</span>
+              <span>Higher score = more positive rating</span>
+              <span>1–5 scale</span>
             </div>
           </div>
 
@@ -488,11 +486,11 @@ export default function ResearcherPage() {
                 Condition-wise Algorithmic Evaluation Summary
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Evaluated across participant-entered queries in the active human experiment session
+                Evaluated across submitted participant queries
               </p>
             </div>
             <span className="text-xs text-slate-500 font-mono">
-              Evaluated: {summary?.condition_eval_summary?.orchestrated?.evaluated_tasks ?? 0} tasks
+              Evaluated: {summary?.condition_evaluation_summary?.orchestrated?.evaluated_tasks ?? 0} tasks
             </span>
           </div>
 
@@ -501,7 +499,7 @@ export default function ResearcherPage() {
               <thead>
                 <tr className="bg-slate-100/70 border-b border-slate-200 text-slate-600 uppercase font-semibold">
                   <th className="py-3 px-4">Search Pipeline Mode</th>
-                  <th className="py-3 px-4 text-center">Hit Rate (Hit@5)</th>
+                  <th className="py-3 px-4 text-center">Target Success Rate (Top 5)</th>
                   <th className="py-3 px-4 text-center">Mean Reciprocal Rank (MRR)</th>
                   <th className="py-3 px-4 text-center">Constraint Match %</th>
                   <th className="py-3 px-4 text-center">Participant Preference</th>
@@ -531,7 +529,7 @@ export default function ResearcherPage() {
                     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200 font-bold',
                   },
                 ].map((row) => {
-                  const mSummary = summary?.condition_eval_summary?.[row.id] || {};
+                  const mSummary = summary?.condition_evaluation_summary?.[row.id] || {};
                   const prefCount = summary?.preferred_condition_counts?.[row.id] || 0;
                   const totalPref =
                     (summary?.preferred_condition_counts?.baseline || 0) +
@@ -608,7 +606,7 @@ export default function ResearcherPage() {
                     <option value="">— Choose a scenario —</option>
                     {scenariosList.map((sc) => (
                       <option key={sc.id} value={sc.id}>
-                        [{sc.category}] {sc.id}: {sc.title || sc.target_title || sc.description?.slice(0, 45)}...
+                        [{sc.category}] {sc.id}: {sc.title || sc.target_product_title || sc.description?.slice(0, 45)}...
                       </option>
                     ))}
                   </select>
@@ -800,14 +798,14 @@ export default function ResearcherPage() {
                               Stockout Trigger Activated
                             </div>
                             <p className="text-[11px] text-amber-700 mt-1">
-                              Top candidate is out-of-stock. Adaptive multi-agent recovery routed to external partner inventory.
+                              Top candidate is out of stock. The engine evaluated recovery routes.
                             </p>
                           </div>
                         ) : (
                           <div className="mt-2 text-xs text-slate-500 space-y-1">
                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-medium">
                               <CheckCircle2 className="w-3.5 h-3.5 text-slate-600" />
-                              Not Triggered / In-Stock
+                              Not Triggered
                             </span>
                             <p className="text-[11px] text-slate-500 mt-1">
                               Catalog items available or stockout handling inactive for this condition.
@@ -826,45 +824,45 @@ export default function ResearcherPage() {
                             Backend Decision Trace Log
                           </span>
                           <span className="text-[11px] font-mono text-slate-400">
-                            trigger_reason: {trace.trigger_reason || 'none'}
+                            {current.orchestration_triggered ? 'Stockout detected' : 'Not triggered'}
                           </span>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
                           <div className="space-y-1.5">
                             <div>
-                              <span className="text-slate-400">Recovery Action:</span>{' '}
-                              <span className="text-amber-300 font-bold">{trace.recovery_action || 'none'}</span>
+                              <span className="text-slate-400">Selected Action:</span>{' '}
+                              <span className="text-amber-300 font-bold">{trace.selected_action || 'none'}</span>
                             </div>
                             <div>
-                              <span className="text-slate-400">Stockout Product ID:</span>{' '}
-                              <span className="text-slate-200">{trace.stockout_product_id || 'n/a'}</span>
+                              <span className="text-slate-400">Top Candidate ID:</span>{' '}
+                              <span className="text-slate-200">{trace.best_product_id || 'n/a'}</span>
                             </div>
                             <div>
-                              <span className="text-slate-400">Stockout Title:</span>{' '}
-                              <span className="text-slate-200">{trace.stockout_product_title || 'n/a'}</span>
+                              <span className="text-slate-400">Top Candidate Title:</span>{' '}
+                              <span className="text-slate-200">{trace.best_product_title || 'n/a'}</span>
                             </div>
                             <div>
-                              <span className="text-slate-400">Partner Queried:</span>{' '}
-                              <span className="text-slate-200">{trace.partner_searched ? 'YES' : 'NO'}</span>
+                              <span className="text-slate-400">Exact Partner Available:</span>{' '}
+                              <span className="text-slate-200">{trace.partner_exact_available === undefined ? 'n/a' : trace.partner_exact_available ? 'YES' : 'NO'}</span>
                             </div>
                           </div>
 
                           <div className="space-y-1.5">
                             <div>
-                              <span className="text-slate-400">Partner Match Found:</span>{' '}
+                              <span className="text-slate-400">Exact Partner Route Feasible:</span>{' '}
                               <span className="text-emerald-400 font-bold">
-                                {trace.partner_match_found ? 'YES (Rank 1 restored)' : 'NO'}
+                                {trace.partner_route_feasible === undefined ? 'n/a' : trace.partner_route_feasible ? 'YES' : 'NO'}
                               </span>
                             </div>
                             <div>
                               <span className="text-slate-400">Substitute Selected:</span>{' '}
-                              <span className="text-slate-200">{trace.substitute_selected ? 'YES' : 'NO'}</span>
+                              <span className="text-slate-200">{trace.selected_action === 'substitute_recovery' ? 'YES' : 'NO'}</span>
                             </div>
                             <div>
-                              <span className="text-slate-400">Latency Overhead:</span>{' '}
+                              <span className="text-slate-400">Request Latency:</span>{' '}
                               <span className="text-blue-300">
-                                {trace.agent_latency_ms !== undefined ? `${trace.agent_latency_ms} ms` : 'n/a'}
+                                {current.clientLatencyMs !== undefined ? `${current.clientLatencyMs} ms` : 'n/a'}
                               </span>
                             </div>
                           </div>
@@ -872,7 +870,7 @@ export default function ResearcherPage() {
 
                         {trace.explanation && (
                           <div className="mt-3 pt-3 border-t border-slate-800 text-xs text-slate-300 italic">
-                            Agent explanation: "{trace.explanation}"
+                            {Array.isArray(trace.explanation) ? trace.explanation.join(' ') : trace.explanation}
                           </div>
                         )}
                       </div>
@@ -892,8 +890,8 @@ export default function ResearcherPage() {
 
                       <div className="space-y-2">
                         {results.map((prod, idx) => {
-                          const isPartner = prod.source && prod.source !== 'catalog';
-                          const inStock = prod.in_stock !== false;
+                          const isPartner = prod.source === 'partner';
+                          const inStock = prod.source === 'internal' || isPartner;
                           return (
                             <div
                               key={prod.product_id || idx}

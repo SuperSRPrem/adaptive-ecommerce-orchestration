@@ -9,7 +9,7 @@ from typing import (
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from search_engine import SearchEngine
 from evaluator import Evaluator
@@ -101,7 +101,7 @@ class EvaluationRequest(BaseModel):
 class SessionUpsertRequest(BaseModel):
 
     session_id: str = Field(..., min_length=2, max_length=64)
-    consent_given: bool = True
+    consent_given: bool
     status: Literal["in_progress", "completed"] = "in_progress"
 
 
@@ -117,6 +117,15 @@ class TaskLogRequest(BaseModel):
     assignment: Dict[str, Any] = Field(default_factory=dict)
     results_by_mode: Dict[str, List[Dict[str, Any]]] = Field(default_factory=dict)
     evaluations_by_mode: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+
+
+class ConditionRating(BaseModel):
+    overallSatisfaction: int = Field(..., ge=1, le=5, strict=True)
+    perceivedRelevance: int = Field(..., ge=1, le=5, strict=True)
+    easeOfFinding: int = Field(..., ge=1, le=5, strict=True)
+    returnIntention: int = Field(..., ge=1, le=5, strict=True)
+    repeatPurchaseIntention: int = Field(..., ge=1, le=5, strict=True)
+    targetRetrievalOutcome: Literal["exact", "alternative", "none"]
 
 
 class QuestionnaireData(BaseModel):
@@ -137,7 +146,15 @@ class QuestionnaireData(BaseModel):
         "orchestrated",
         "no_preference"
     ]
-    condition_ratings: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+    condition_ratings: Dict[str, ConditionRating]
+
+    @field_validator("condition_ratings")
+    @classmethod
+    def validate_conditions(cls, ratings):
+        if set(ratings) != {"baseline", "optimized", "orchestrated"}:
+            raise ValueError("Ratings are required for all three search modes.")
+        return ratings
+
     comments: Optional[str] = Field(default="", max_length=1000)
 
 
@@ -315,6 +332,8 @@ def log_experiment_task(request: TaskLogRequest):
 
     try:
         return store.record_task(request.model_dump())
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except Exception as e:
         raise HTTPException(
             status_code=500,

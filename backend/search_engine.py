@@ -89,14 +89,14 @@ class SearchEngine:
                 float(value[:-1]) * 1000
             )
 
-        if value.endswith("lakh"):
+        if value.endswith(("lakh", "lakhs")):
             return int(
-                float(value[:-4]) * 100000
+                float(value.rstrip("s")[:-4]) * 100000
             )
 
-        if value.endswith("lac"):
+        if value.endswith(("lac", "lacs")):
             return int(
-                float(value[:-3]) * 100000
+                float(value.rstrip("s")[:-3]) * 100000
             )
 
         try:
@@ -106,121 +106,95 @@ class SearchEngine:
             return None
 
 
-    def parse_query(self, query):
+    def parse_query(self, query, category=None):
 
         q = query.lower()
 
         constraints = {}
 
-        number = (
-            r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
-            r"(?:\s*(?:k|lakh|lac))?"
-        )
-        
+        number = r"\d+(?:,\d+)*(?:\.\d+)?(?:\s*(?:lakhs?|lacs?|k)\b)?"
         currency = r"(?:₹|rs\.?|inr)"
-        amount = rf"(?:{currency}\s*)?({number})"
+        amount = rf"(?P<currency>{currency})?\s*(?P<number>{number})(?![\d]|[,.]\d)"
+        unit_suffix = r"^\s*[-–]?\s*(?:gb|tb|mb|ram|inch(?:es)?|mm|cm|hz|ghz|mah|mp|days?|people|members|litres?|liters?|cu)\b"
 
-        # ------------------------------------------
-        # PRICE RANGE
-        # ------------------------------------------
+        def price_value(match, suffix, explicit=False):
+            number_text = match.group("number")
+            value = self._money(number_text)
+            if value is None or re.search(unit_suffix, suffix) or suffix.lstrip().startswith('"'):
+                return None
+            # Without a currency or explicit budget context, small numbers are
+            # likely to be model numbers, measurements, or other specifications.
+            if match.group("currency") or explicit or value >= 1000:
+                return value
+            return None
 
-        match = re.search(
-            rf"(?:between\s+)?{amount}"
-            rf"\s*(?:-|to|and)\s*"
-            rf"(?:{currency}\s*)?({number})",
-            q
+        # Price ranges: only accept currency-marked or plausible monetary amounts.
+        range_pattern = re.compile(
+            rf"(?<![\w.,])(?P<first>(?:{currency}\s*)?{number})"
+            rf"\s*(?:[-–—]|\bto\b|\band\b)\s*(?P<second>(?:{currency}\s*)?{number})(?![\d]|[,.]\d)"
         )
+        for match in range_pattern.finditer(q):
+            first = re.fullmatch(amount, match.group("first"))
+            second = re.fullmatch(amount, match.group("second"))
+            explicit = bool(re.search(r"(?:budget|price)\s*(?:of|from|between|:)?\s*$", q[:match.start()]))
+            if first and second:
+                explicit = explicit or bool(first.group("currency") or second.group("currency"))
+                low = price_value(first, "", explicit)
+                high = price_value(second, q[match.end():], explicit)
+                if low is not None and high is not None:
+                    constraints.update(min_price=low, max_price=high)
+                    break
 
-        if match:
-            constraints["min_price"] = (
-                self._money(match.group(1))
-            )
+        if "max_price" not in constraints:
+            for key, prefix in (
+                ("max_price", r"under|below|less than|at most|max(?:imum)?|upto|up to|within|budget(?: of|:)?"),
+                ("min_price", r"above|over|more than|at least|min(?:imum)?|from"),
+            ):
+                pattern = rf"\b(?:{prefix})\s*(?:a\s+)?(?:budget\s+(?:of\s+)?)?{amount}"
+                for match in re.finditer(pattern, q):
+                    value = price_value(match, q[match.end():])
+                    if value is not None:
+                        constraints[key] = value
+                        break
 
-            constraints["max_price"] = (
-                self._money(match.group(2))
-            )
+        attrs = self._extract_measurements(q, phone=category == "phone" or bool(re.search(r"\b(?:phone|smartphone|iphone)\b", q)))
+        for key in ("ram_gb", "storage_gb", "screen_inches"):
+            if key in attrs:
+                constraints[key] = attrs[key]
 
-        else:
+        # Preserve exact legacy values unless the query explicitly asks for a minimum.
+        for key, label in (("ram_gb", r"ram|memory"), ("storage_gb", r"ssd|storage|rom|hdd")):
+            if key in constraints and re.search(
+                rf"(?:at least|min(?:imum)?|more than|over)\s*\d+(?:\.\d+)?\s*(?:gb|tb)\s*(?:{label})|\d+(?:\.\d+)?\s*(?:gb|tb)\s*\+\s*(?:{label})",
+                q,
+            ):
+                constraints["min_" + key] = constraints.pop(key)
 
-            match = re.search(
-                rf"(?:under|below|less than|max(?:imum)?|upto|up to)"
-                rf"\s*{amount}",
-                q
-            )
-
-            if match:
-                constraints["max_price"] = (
-                    self._money(match.group(1))
-                )
-
-            match = re.search(
-                rf"(?:above|over|more than|min(?:imum)?)"
-                rf"\s*{amount}",
-                q
-            )
-
-            if match:
-                constraints["min_price"] = (
-                    self._money(match.group(1))
-                )
-
-        # ------------------------------------------
-        # RAM
-        # ------------------------------------------
-
-        match = re.search(
-            r"(\d+)\s*gb\s*(?:ram|memory)",
-            q
+        screen_range = re.search(
+            r'(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)\s*-?\s*(?:inches|inch|")',
+            q,
         )
+        if screen_range:
+            constraints.pop("screen_inches", None)
+            constraints["min_screen_size"] = float(screen_range.group(1))
+            constraints["max_screen_size"] = float(screen_range.group(2))
 
-        if match:
-            constraints["ram_gb"] = int(
-                match.group(1)
-            )
+        if "capacity_cu_ft" in attrs:
+            constraints["min_capacity_cu_ft"] = attrs["capacity_cu_ft"]
 
-        # ------------------------------------------
-        # STORAGE
-        # ------------------------------------------
-
-        match = re.search(
-            r"(\d+(?:\.\d+)?)\s*(tb|gb)"
-            r"\s*(?:ssd|storage|rom)",
-            q
-        )
-
-        if match:
-
-            value = float(
-                match.group(1)
-            )
-
-            unit = match.group(2)
-
-            if unit == "tb":
-                value *= 1024
-
-            constraints["storage_gb"] = int(value)
-
-        # ------------------------------------------
-        # SCREEN SIZE
-        # ------------------------------------------
-
-        match = re.search(
-            r"(\d+(?:\.\d+)?)\s*"
-            r"(?:inch|inches|\")",
-            q
-        )
-
-        if match:
-            constraints["screen_inches"] = float(
-                match.group(1)
-            )
+        if category == "watch" or (category is None and re.search(r"\b(?:watch|smartwatch)\b", q)):
+            for feature in ("heart rate", "gps", "waterproof", "touchscreen"):
+                if self._feature_matches(q, feature):
+                    constraints["feature"] = feature
+                    break
 
         # ------------------------------------------
         # COLOR
         # ------------------------------------------
 
         colors = [
+            "rose gold",
+            "stainless steel",
             "black",
             "white",
             "silver",
@@ -249,7 +223,8 @@ class SearchEngine:
         # ------------------------------------------
         
         for brand in self.brands:
-        
+            if brand == "at" and not re.search(r"\bbrand\s*:?\s*at\b", q):
+                continue
             if re.search(
                 rf"(?<!\w){re.escape(brand)}(?!\w)",
                 q
@@ -278,76 +253,66 @@ class SearchEngine:
     # PRODUCT ATTRIBUTE EXTRACTION
     # ==================================================
 
-    def _attributes(self, row):
+    @staticmethod
+    def _feature_matches(text, feature):
+        patterns = {
+            "heart rate": r"\bheart[-\s]+rate\b",
+            "gps": r"\bgps\b",
+            "waterproof": r"\b(?:water[-\s]?proof|swim(?:ming)?)\b",
+            "touchscreen": r"\btouch[-\s]?screen\b",
+        }
+        return bool(re.search(patterns.get(feature, rf"\b{re.escape(feature)}\b"), text))
 
-        title = str(
-            row["product_title"]
-        ).lower()
-
+    @staticmethod
+    def _extract_measurements(text, phone=False):
         attributes = {}
-
-        # RAM
-        match = re.search(
-            r"(\d+)\s*gb\s*"
-            r"(?:ddr\d*|ram|memory)",
-            title
+        ram_patterns = (
+            r"\b(?:ram|memory)\s*[:=]\s*(\d+)\s*gb\b",
+            r"\b(\d+)\s*gb\s*\+?\s*(?:ddr[345]\w*|ram|memory)\b",
+            r"\b(?:ram|memory)\s+(\d+)\s*gb\b",
         )
+        ram_span = None
+        for pattern in ram_patterns:
+            ram = re.search(pattern, text)
+            if ram:
+                attributes["ram_gb"] = int(ram.group(1))
+                ram_span = ram.span(1)
+                break
 
+        storage_patterns = (
+            r"\b(?:storage|ssd|hdd|rom|emmc)\s*[:=]\s*(\d+(?:\.\d+)?)\s*(tb|gb)\b",
+            r"\b(\d+(?:\.\d+)?)\s*(tb|gb)\s*\+?\s*(?:(?:nvme|pcie|sata|m\.2)\s+)*(?:ssd|storage|hdd|rom|emmc|solid[ -]state)\b",
+            r"\b(?:storage|ssd|hdd|rom|emmc)\s+(\d+(?:\.\d+)?)\s*(tb|gb)\b",
+        )
+        for pattern in storage_patterns:
+            match = next((m for m in re.finditer(pattern, text) if m.span(1) != ram_span), None)
+            if match:
+                attributes["storage_gb"] = int(float(match.group(1)) * (1024 if match.group(2) == "tb" else 1))
+                break
+        if phone and "storage_gb" not in attributes:
+            # Unlabelled phone storage is commonly given as 32GB, 64GB, etc.
+            values = [
+                int(m.group(1)) for m in re.finditer(r"\b(16|32|64|128|256|512)\s*gb\b", text)
+                if int(m.group(1)) != attributes.get("ram_gb")
+                and not re.match(r"\s*(?:ram|memory|ddr)", text[m.end():])
+            ]
+            if values:
+                attributes["storage_gb"] = values[0]
+
+        match = re.search(r'(\d+(?:\.\d+)?)\s*-?\s*(?:inches\b|inch\b|")', text)
         if match:
-            attributes["ram_gb"] = int(
-                match.group(1)
-            )
+            attributes["screen_inches"] = float(match.group(1))
 
-        # Storage
-        match = re.search(
-            r"(\d+(?:\.\d+)?)\s*(tb|gb)"
-            r"\s*(?:ssd|storage|hdd|solid state)",
-            title
-        )
-
-        if match:
-
-            value = float(
-                match.group(1)
-            )
-
-            if match.group(2) == "tb":
-                value *= 1024
-
-            attributes["storage_gb"] = int(value)
-        else:
-            # Standalone storage pattern common in phones: e.g., 64GB, 128GB, 256GB, 512GB
-            match_phone_storage = re.search(
-                r"\b(16|32|64|128|256|512)\s*(gb)\b",
-                title
-            )
-            if match_phone_storage:
-                val = int(match_phone_storage.group(1))
-                if val != attributes.get("ram_gb"):
-                    attributes["storage_gb"] = val
-
-        # Screen
-        match = re.search(
-            r"(\d+(?:\.\d+)?)\s*"
-            r"(?:inch|inches|\")",
-            title
-        )
-
-        if match:
-            attributes["screen_inches"] = float(
-                match.group(1)
-            )
-
-        # Capacity for refrigerators (cu. ft.)
-        match_cap = re.search(
-            r"(\d+(?:\.\d+)?)\s*(?:cu(?:\.|\s*ft|bic)|cubic\s*foot|cubic\s*feet)",
-            title
-        )
-        if match_cap:
-            attributes["capacity_cu_ft"] = float(match_cap.group(1))
-
+        cap = re.search(r"(\d+(?:\.\d+)?)\s*(?:cu\.?\s*ft\.?|cubic\s*(?:foot|feet))\b", text)
+        if cap:
+            attributes["capacity_cu_ft"] = float(cap.group(1))
         return attributes
 
+    def _attributes(self, row):
+        return self._extract_measurements(
+            str(row["product_title"]).lower(),
+            phone=row.get("category") == "phone",
+        )
 
     # ==================================================
     # CONSTRAINT MATCH
@@ -360,6 +325,9 @@ class SearchEngine:
     ):
 
         if not constraints:
+            return 0
+
+        if constraints.get("category") and row.get("category") != constraints["category"]:
             return 0
 
         product = self._attributes(row)
@@ -455,7 +423,7 @@ class SearchEngine:
             else:
                 min_s = float(constraints.get("min_screen_size") or 0)
                 max_s = float(constraints.get("max_screen_size") or 999)
-                if (min_s - 0.3) <= screen <= (max_s + 0.3):
+                if min_s <= screen <= max_s:
                     scores.append(1.0)
                 elif (min_s - 1.0) <= screen <= (max_s + 1.0):
                     scores.append(0.5)
@@ -465,8 +433,10 @@ class SearchEngine:
             screen = product.get("screen_inches")
             if screen is None:
                 scores.append(0)
-            elif abs(screen - constraints["screen_inches"]) <= 0.6:
+            elif abs(screen - constraints["screen_inches"]) < 0.00001:
                 scores.append(1)
+            elif abs(screen - constraints["screen_inches"]) <= 0.6:
+                scores.append(0.5)
             else:
                 scores.append(0)
 
@@ -474,43 +444,50 @@ class SearchEngine:
         if "color" in constraints and constraints["color"] is not None:
             color = str(constraints["color"]).strip().lower()
             if color and color not in ["any", "unrestricted", "all", "none"]:
-                text = (
-                    str(row.get("product_color", ""))
-                    + " "
-                    + str(row.get("product_title", ""))
-                ).lower()
-                scores.append(1 if color in text else 0)
+                product_color = str(row.get("product_color", "") or "").lower()
+                title = str(row.get("product_title", "") or "").lower()
+                # Use the catalog's color field when it is present.
+                text = product_color if product_color not in ("", "nan", "none") else title
+                color = color.replace("grey", "gray")
+                text = text.replace("grey", "gray")
+                if color == "gold":
+                    text = re.sub(r"\brose[- ]gold\b", "", text)
+                scores.append(1 if re.search(rf"(?<!\w){re.escape(color)}(?!\w)", text) else 0)
 
-        # Brand (supports string or list, ignores unrestricted/null/any)
-        if "brand" in constraints and constraints["brand"] is not None:
+        # Brand is the catalog brand, not a compatibility mention in the title.
+        if constraints.get("brand") is not None:
             brand_val = constraints["brand"]
-            product_brand = str(row.get("product_brand", "")).lower()
-            product_title = str(row.get("product_title", "")).lower()
-            if isinstance(brand_val, (list, tuple, set)):
-                b_list = [str(b).strip().lower() for b in brand_val if str(b).strip().lower() not in ["", "any", "unrestricted", "all", "none"]]
-                if b_list:
-                    matched = any(b in product_brand or b in product_title for b in b_list)
-                    scores.append(1 if matched else 0)
-            else:
-                brand_str = str(brand_val).strip().lower()
-                if brand_str and brand_str not in ["any", "unrestricted", "all", "none"]:
-                    scores.append(1 if (brand_str in product_brand or brand_str in product_title) else 0)
+            brands = brand_val if isinstance(brand_val, (list, tuple, set)) else [brand_val]
+            brands = [str(b).strip().lower() for b in brands if str(b).strip().lower() not in ("", "any", "unrestricted", "all", "none")]
+            product_brand = str(row.get("product_brand", "")).strip().lower()
+            def canonical_brand(brand):
+                return "samsung" if brand in ("samsung", "samsung electronics") else brand
+            if brands:
+                scores.append(1 if any(canonical_brand(b) == canonical_brand(product_brand) for b in brands) else 0)
 
-        # Capacity (for refrigerators)
-        if "min_capacity_cu_ft" in constraints and constraints["min_capacity_cu_ft"] is not None:
-            min_cap = float(constraints["min_capacity_cu_ft"])
+        # Capacity bounds match the option shown to the participant.
+        low = constraints.get("min_capacity_cu_ft")
+        high = constraints.get("max_capacity_cu_ft")
+        if low is not None or high is not None:
             cap = product.get("capacity_cu_ft")
+            lo = float(low) if low is not None else 0
+            hi = float(high) if high is not None else float("inf")
             if cap is None:
                 scores.append(0)
-            elif cap >= min_cap * 0.9:
-                scores.append(1.0)
-            elif cap >= min_cap * 0.6:
+            elif lo <= cap <= hi:
+                scores.append(1)
+            elif lo * 0.6 <= cap <= hi * 1.4:
                 scores.append(0.5)
             else:
                 scores.append(0)
 
+        if constraints.get("feature"):
+            feature_text = " ".join(str(row.get(key, "") or "") for key in
+                                    ("product_title", "product_bullet_point")).lower()
+            scores.append(1 if self._feature_matches(feature_text, str(constraints["feature"]).lower()) else 0)
+
         if not scores:
-            return 0
+            return 1 if constraints.get("category") else 0
 
         return sum(scores) / len(scores)
 
@@ -561,7 +538,8 @@ class SearchEngine:
     def _hard_filter(
         self,
         candidates,
-        constraints
+        constraints,
+        price_column="price"
     ):
 
         if not constraints:
@@ -569,13 +547,13 @@ class SearchEngine:
 
         if "max_price" in constraints:
             candidates = candidates[
-                candidates["price"]
+                candidates[price_column]
                 <= constraints["max_price"]
             ]
 
         if "min_price" in constraints:
             candidates = candidates[
-                candidates["price"]
+                candidates[price_column]
                 >= constraints["min_price"]
             ]
 
@@ -608,6 +586,8 @@ class SearchEngine:
         candidates = candidates[
             candidates["internal_stock"] == 1
         ]
+
+        candidates = candidates[candidates["score"] > 0]
 
         candidates = candidates.sort_values(
             "score",
@@ -785,6 +765,8 @@ class SearchEngine:
             candidates["internal_stock"] == 1
         ]
 
+        candidates = candidates[candidates["score"] > 0]
+
         candidates = candidates.nlargest(
             80,
             "score"
@@ -830,28 +812,34 @@ class SearchEngine:
         search_type="specific"
     ):
 
-        scores = self._optimized_relevance(
-            query,
-            constraints
-        )
-
+        scores = self._optimized_relevance(query, constraints)
         candidates = self.products.copy()
         candidates["score"] = scores
-
         if category:
-            candidates = candidates[
-                candidates["category"] == category
-            ]
+            candidates = candidates[candidates["category"] == category].copy()
 
-        candidates = self._hard_filter(
-            candidates,
-            constraints
-        )
+        if constraints:
+            # A stockout can be fulfilled at the partner price even when its
+            # internal list price falls outside the requested budget.
+            partner_rows = candidates[(candidates["internal_stock"] == 0) &
+                                      (candidates["partner_available"] == 1)].copy()
+            partner_rows["final_price"] = partner_rows["partner_price"]
+            partner_feasible = self._hard_filter(partner_rows, constraints, "partner_price")
+            if "max_delivery_days" in constraints:
+                partner_feasible = partner_feasible[partner_feasible["partner_delivery_days"] <= constraints["max_delivery_days"]]
+            if len(partner_feasible):
+                semantic = self._semantic_relevance(query)
+                candidates.loc[partner_feasible.index, "score"] = (
+                    0.70 * semantic[partner_feasible.index] +
+                    0.30 * partner_feasible.apply(lambda row: self._constraint_score(row, constraints), axis=1)
+                )
+            catalog_feasible = self._hard_filter(candidates, constraints)
+            candidates = candidates.loc[candidates.index.isin(catalog_feasible.index) |
+                                        candidates.index.isin(partner_feasible.index)]
 
-        candidates = candidates.nlargest(
-            100,
-            "score"
-        ).copy()
+        candidates = candidates[candidates["score"] > 0]
+        internal_ranked = candidates[candidates["internal_stock"] == 1].nlargest(80, "score")
+        candidates = candidates.nlargest(100, "score").copy()
 
         if len(candidates) == 0:
 
@@ -892,16 +880,8 @@ class SearchEngine:
 
         if best["internal_stock"] == 1:
 
-            internal = candidates[
-                candidates["internal_stock"] == 1
-            ].copy()
-
-            result = self._mmr(
-                internal,
-                k=k,
-                **settings
-            )
-
+            internal_ranked = internal_ranked[internal_ranked["score"] >= internal_ranked["score"].max() * 0.30]
+            result = self._mmr(internal_ranked, k=k, **settings)
             result["source"] = "internal"
             result["final_price"] = result["price"]
 
@@ -1228,7 +1208,7 @@ class SearchEngine:
                 partner_count,
 
             "selected_action":
-                "substitute_recovery",
+                "substitute_recovery" if len(result) else "no_result",
 
             "explanation": [
                 "Best-ranked product identified.",
@@ -1242,7 +1222,7 @@ class SearchEngine:
                     "Internal and partner substitute "
                     "routes were evaluated."
                 ),
-                "Selected substitute recovery."
+                "Selected substitute recovery." if len(result) else "No feasible substitute found."
             ]
         }
 
@@ -1278,7 +1258,7 @@ class SearchEngine:
         # used for general exploratory searches.
         if search_type == "general":
             constraints = self.parse_query(
-                query
+                query, category
             )
         else:
             constraints = {}

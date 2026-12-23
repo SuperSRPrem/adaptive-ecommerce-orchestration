@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { CATEGORIES, getCategoryById, formatINR } from '../../data/categories';
+import React, { useState, useMemo } from 'react';
+import { CATEGORIES, getCategoryById, normalizeCategoryId, formatINR } from '../../data/categories';
+import { SPEC_OPTIONS, getDefaults, buildTarget } from '../../data/specifications';
 import {
   CategoryIcon,
   CheckCircle2,
@@ -26,147 +27,48 @@ const COLOR_OPTIONS = [
   { id: 'rose gold', label: 'Rose Gold', hex: '#fb7185' },
   { id: 'green', label: 'Green', hex: '#16a34a' },
   { id: 'brown', label: 'Brown', hex: '#78350f' },
+  { id: 'pink', label: 'Pink', hex: '#ec4899' },
   { id: 'stainless steel', label: 'Stainless', hex: '#94a3b8' },
 ];
 
-// Discrete options by category based on actual products.csv catalog
-const SPEC_OPTIONS = {
-  laptop: {
-    budget: { min: 20000, max: 150000, step: 5000, defaultMin: 40000, defaultMax: 80000 },
-    ram: [
-      { value: null, label: 'Any' },
-      { value: 4, label: '4 GB+' },
-      { value: 8, label: '8 GB+' },
-      { value: 16, label: '16 GB+' },
-      { value: 32, label: '32 GB+' },
-      { value: 64, label: '64 GB' },
-    ],
-    storage: [
-      { value: null, label: 'Any' },
-      { value: 128, label: '128 GB+' },
-      { value: 256, label: '256 GB+' },
-      { value: 512, label: '512 GB+' },
-      { value: 1024, label: '1 TB+' },
-      { value: 2048, label: '2 TB' },
-    ],
-    screen: { min: 11.0, max: 18.0, step: 0.5, defaultMin: 15.0, defaultMax: 17.5 },
-    brands: ['Any', 'HP', 'Apple', 'Lenovo', 'ASUS', 'Dell', 'Acer', 'Razer', 'Alienware', 'MSI'],
-    colors: ['any', 'black', 'silver', 'gray', 'blue', 'red', 'white', 'gold'],
-  },
-  phone: {
-    budget: { min: 8000, max: 100000, step: 2000, defaultMin: 20000, defaultMax: 60000 },
-    ram: [
-      { value: null, label: 'Any' },
-      { value: 3, label: '3 GB+' },
-      { value: 4, label: '4 GB+' },
-      { value: 6, label: '6 GB+' },
-      { value: 8, label: '8 GB+' },
-      { value: 12, label: '12 GB+' },
-    ],
-    storage: [
-      { value: null, label: 'Any' },
-      { value: 32, label: '32 GB+' },
-      { value: 64, label: '64 GB+' },
-      { value: 128, label: '128 GB+' },
-      { value: 256, label: '256 GB+' },
-      { value: 512, label: '512 GB' },
-    ],
-    screen: { min: 5.0, max: 7.0, step: 0.1, defaultMin: 5.5, defaultMax: 6.7 },
-    brands: ['Any', 'Apple', 'Samsung Electronics', 'ASUS', 'OnePlus', 'Xiaomi', 'Motorola', 'NUU', 'BLU'],
-    colors: ['any', 'black', 'silver', 'gray', 'blue', 'red', 'white', 'gold', 'rose gold', 'green'],
-  },
-  watch: {
-    budget: { min: 2000, max: 60000, step: 1000, defaultMin: 5000, defaultMax: 35000 },
-    features: [
-      { value: null, label: 'Any Style / Use' },
-      { value: 'heart rate', label: 'Fitness & Heart Rate' },
-      { value: 'gps', label: 'Built-in GPS Tracking' },
-      { value: 'waterproof', label: 'Waterproof / Swim' },
-      { value: 'touchscreen', label: 'Touchscreen Smartwatch' },
-    ],
-    brands: ['Any', 'Samsung Electronics', 'Fossil', 'Garmin', 'Amazfit', 'TicWatch', 'Apple', 'Diesel', 'iTouch'],
-    colors: ['any', 'black', 'blue', 'pink', 'silver', 'rose gold', 'brown', 'green'],
-  },
-  refrigerator: {
-    budget: { min: 10000, max: 120000, step: 5000, defaultMin: 25000, defaultMax: 80000 },
-    capacity: [
-      { value: null, label: 'Any Capacity' },
-      { value: 1.7, label: 'Compact (< 2.5 cu. ft.)' },
-      { value: 3.0, label: 'Mid-Size (3.0–4.5 cu. ft.)' },
-      { value: 5.0, label: 'Large (5.0+ cu. ft.)' },
-    ],
-    brands: ['Any', 'Danby', 'RCA', 'Cooluli', 'Midea', 'Galanz', 'BLACK+DECKER', 'Frigidaire', 'Kenmore'],
-    colors: ['any', 'black', 'white', 'stainless steel', 'silver', 'red', 'gray'],
-  },
-};
-
 export default function ProductSpecificationBuilder({
   initialCategory = 'laptop',
+  initialSpecification = null,
   onConfirmSpecification,
 }) {
-  const [category, setCategory] = useState(initialCategory);
+  const [category, setCategory] = useState(() => normalizeCategoryId(initialCategory));
+  const [defaults] = useState(() => getDefaults(category, initialSpecification));
 
-  // Specifications State
-  const [minPrice, setMinPrice] = useState(40000);
-  const [maxPrice, setMaxPrice] = useState(80000);
-  const [ram, setRam] = useState(16);
-  const [storage, setStorage] = useState(512);
-  const [minScreen, setMinScreen] = useState(15.0);
-  const [maxScreen, setMaxScreen] = useState(17.5);
-  const [color, setColor] = useState('black');
-  const [brand, setBrand] = useState('Any');
-  const [feature, setFeature] = useState(null);
-  const [capacity, setCapacity] = useState(null);
+  const [minPrice, setMinPrice] = useState(defaults.minPrice);
+  const [maxPrice, setMaxPrice] = useState(defaults.maxPrice);
+  const [ram, setRam] = useState(defaults.ram);
+  const [storage, setStorage] = useState(defaults.storage);
+  const [minScreen, setMinScreen] = useState(defaults.minScreen);
+  const [maxScreen, setMaxScreen] = useState(defaults.maxScreen);
+  const [color, setColor] = useState(defaults.color);
+  const [brand, setBrand] = useState(defaults.brand);
+  const [feature, setFeature] = useState(defaults.feature);
+  const [capacity, setCapacity] = useState(defaults.capacity);
 
   const activeCategoryObj = getCategoryById(category);
-  const categoryConfig = SPEC_OPTIONS[category] || SPEC_OPTIONS.laptop;
+  const categoryConfig = SPEC_OPTIONS[category];
 
-  // Reset defaults when changing category
   const applyCategoryDefaults = (catId) => {
-    const cfg = SPEC_OPTIONS[catId] || SPEC_OPTIONS.laptop;
-    setMinPrice(cfg.budget.defaultMin);
-    setMaxPrice(cfg.budget.defaultMax);
-
-    if (catId === 'laptop') {
-      setRam(16);
-      setStorage(512);
-      setMinScreen(cfg.screen.defaultMin);
-      setMaxScreen(cfg.screen.defaultMax);
-      setColor('black');
-      setBrand('Any');
-      setFeature(null);
-      setCapacity(null);
-    } else if (catId === 'phone') {
-      setRam(8);
-      setStorage(128);
-      setMinScreen(cfg.screen.defaultMin);
-      setMaxScreen(cfg.screen.defaultMax);
-      setColor('black');
-      setBrand('Any');
-      setFeature(null);
-      setCapacity(null);
-    } else if (catId === 'watch') {
-      setRam(null);
-      setStorage(null);
-      setMinScreen(null);
-      setMaxScreen(null);
-      setColor('black');
-      setBrand('Any');
-      setFeature('gps');
-      setCapacity(null);
-    } else if (catId === 'refrigerator') {
-      setRam(null);
-      setStorage(null);
-      setMinScreen(null);
-      setMaxScreen(null);
-      setColor('black');
-      setBrand('Any');
-      setFeature(null);
-      setCapacity(3.0);
-    }
+    const d = getDefaults(catId);
+    setMinPrice(d.minPrice);
+    setMaxPrice(d.maxPrice);
+    setRam(d.ram);
+    setStorage(d.storage);
+    setMinScreen(d.minScreen);
+    setMaxScreen(d.maxScreen);
+    setColor(d.color);
+    setBrand(d.brand);
+    setFeature(d.feature);
+    setCapacity(d.capacity);
   };
 
   const handleCategoryChange = (newCatId) => {
+    if (newCatId === category) return;
     setCategory(newCatId);
     applyCategoryDefaults(newCatId);
   };
@@ -224,47 +126,9 @@ export default function ProductSpecificationBuilder({
     }
   };
 
-  // Construct target specification payload
-  const constructedTarget = useMemo(() => {
-    const target = {
-      category,
-      min_price: minPrice,
-      max_price: maxPrice,
-    };
-
-    if (ram !== null) {
-      target.ram_gb = ram;
-      target.min_ram_gb = ram;
-    }
-    if (storage !== null) {
-      target.storage_gb = storage;
-      target.min_storage_gb = storage;
-    }
-    if (minScreen !== null && maxScreen !== null) {
-      target.min_screen_size = minScreen;
-      target.max_screen_size = maxScreen;
-      target.screen_inches = Number(((minScreen + maxScreen) / 2).toFixed(1));
-    }
-    if (color && color !== 'any') {
-      target.color = color;
-    } else {
-      target.color = null;
-    }
-    if (brand && brand !== 'Any') {
-      target.brand = brand.toLowerCase();
-      target.preferred_brand = brand;
-    } else {
-      target.brand = null;
-    }
-    if (capacity !== null) {
-      target.min_capacity_cu_ft = capacity;
-    }
-    if (feature !== null) {
-      target.feature = feature;
-    }
-
-    return target;
-  }, [category, minPrice, maxPrice, ram, storage, minScreen, maxScreen, color, brand, capacity, feature]);
+  const constructedTarget = useMemo(() => buildTarget(category, {
+    minPrice, maxPrice, ram, storage, minScreen, maxScreen, color, brand, capacity, feature,
+  }), [category, minPrice, maxPrice, ram, storage, minScreen, maxScreen, color, brand, capacity, feature]);
 
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
@@ -387,7 +251,7 @@ export default function ProductSpecificationBuilder({
               </p>
             </div>
             <div className="text-sm font-bold font-mono text-primary bg-white px-3 py-1 rounded-lg border border-slate-200 shadow-2xs">
-              {formatINR(minPrice)} ━━━━━●━━━━━ {formatINR(maxPrice)}
+              {minPrice === categoryConfig.budget.min && maxPrice === categoryConfig.budget.max ? 'Any Budget' : `${formatINR(minPrice)} – ${formatINR(maxPrice)}`}
             </div>
           </div>
 
@@ -515,7 +379,7 @@ export default function ProductSpecificationBuilder({
                     </p>
                   </div>
                   <span className="text-xs font-mono font-bold text-slate-900 bg-white px-3 py-1 rounded-lg border border-slate-200">
-                    {minScreen && maxScreen ? `${minScreen}" – ${maxScreen}"` : 'Any Screen Size'}
+                    {minScreen === categoryConfig.screen.min && maxScreen === categoryConfig.screen.max ? 'Any Screen Size' : `${minScreen}" – ${maxScreen}"`}
                   </span>
                 </div>
 
@@ -572,7 +436,7 @@ export default function ProductSpecificationBuilder({
                 </p>
               </div>
               <span className="text-xs font-mono font-bold text-slate-900">
-                {capacity ? `${capacity} cu. ft. or more` : 'Any Capacity'}
+                {categoryConfig.capacity.find(opt => opt.value === capacity)?.label || 'Any Capacity'}
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -742,7 +606,7 @@ export default function ProductSpecificationBuilder({
           <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200 col-span-2 sm:col-span-1 lg:col-span-2">
             <div className="text-[10px] text-blue-700 uppercase font-bold">Budget Window</div>
             <div className="text-xs font-bold text-blue-900 mt-1">
-              {formatINR(minPrice)} – {formatINR(maxPrice)}
+              {minPrice === categoryConfig.budget.min && maxPrice === categoryConfig.budget.max ? 'Any' : `${formatINR(minPrice)} – ${formatINR(maxPrice)}`}
             </div>
           </div>
 
@@ -765,7 +629,7 @@ export default function ProductSpecificationBuilder({
               <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
                 <div className="text-[10px] text-slate-400 uppercase font-bold">Screen</div>
                 <div className="text-xs font-bold text-slate-900 mt-1">
-                  {minScreen && maxScreen ? `${minScreen}"–${maxScreen}"` : 'Any'}
+                  {minScreen === categoryConfig.screen.min && maxScreen === categoryConfig.screen.max ? 'Any' : `${minScreen}"–${maxScreen}"`}
                 </div>
               </div>
             </>
@@ -775,7 +639,7 @@ export default function ProductSpecificationBuilder({
             <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
               <div className="text-[10px] text-slate-400 uppercase font-bold">Capacity</div>
               <div className="text-xs font-bold text-slate-900 mt-1">
-                {capacity ? `${capacity} cu. ft.+` : 'Any'}
+                {capacity === null ? 'Any' : categoryConfig.capacity.find(opt => opt.value === capacity)?.label}
               </div>
             </div>
           )}

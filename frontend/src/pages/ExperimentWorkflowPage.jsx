@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useExperimentSession } from '../hooks/useExperimentSession';
-import { CATEGORIES, getCategoryById } from '../data/categories';
+import { getCategoryById } from '../data/categories';
 import ProductSpecificationBuilder from '../components/experiment/ProductSpecificationBuilder';
 import StageInstructionModal from '../components/common/StageInstructionModal';
 import {
@@ -11,27 +11,19 @@ import {
   CheckCircle2,
   ArrowRight,
   Info,
-  SlidersHorizontal,
-  ChevronDown,
-  ChevronUp,
 } from '../components/common/CategoryIcon';
 
 export default function ExperimentWorkflowPage() {
   const navigate = useNavigate();
   const {
     session,
-    scenarios,
-    scenariosLoading,
     grantConsent,
-    selectScenario,
     setDynamicSpecification,
-    setSearchType,
-    setCategory,
     showToast,
   } = useExperimentSession();
 
   const [hasConsented, setHasConsented] = useState(session.consentGiven);
-  const [showLegacyMode, setShowLegacyMode] = useState(false);
+  const [consentPending, setConsentPending] = useState(false);
 
   useEffect(() => {
     setHasConsented(session.consentGiven);
@@ -39,33 +31,24 @@ export default function ExperimentWorkflowPage() {
 
   const activeCategoryObj = getCategoryById(session.category);
   const isSpecificTask = session.searchType === 'specific';
-  const currentPool =
-    session.searchType === 'general' ? scenarios.general : scenarios.specific;
-  const filteredScenarios = currentPool.filter((s) => s.category === session.category);
 
   const handleConsentSubmit = async () => {
-    await grantConsent();
-    setHasConsented(true);
-    showToast('Consent recorded. You can begin the study.', 'success');
+    setConsentPending(true);
+    try {
+      await grantConsent();
+      setHasConsented(true);
+      showToast('Consent recorded. You can begin the study.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Unable to record consent. Please try again.', 'error');
+    } finally {
+      setConsentPending(false);
+    }
   };
 
   const handleConfirmSpecification = (specs) => {
     setDynamicSpecification(specs);
     showToast('Requirements saved. Proceeding to query entry.', 'success');
     navigate('/query');
-  };
-
-  const handleTaskTypeSwitch = (type) => {
-    setSearchType(type);
-  };
-
-  const handleCategorySwitch = (catId) => {
-    setCategory(catId);
-  };
-
-  const handleSelectScenario = (scenario) => {
-    selectScenario(scenario);
-    showToast(`Scenario selected (${getCategoryById(scenario.category).name}).`, 'info');
   };
 
   const handleProceedWithScenario = () => {
@@ -141,6 +124,7 @@ export default function ExperimentWorkflowPage() {
             <button
               type="button"
               onClick={handleConsentSubmit}
+              disabled={consentPending}
               className="w-full sm:w-auto px-7 py-3 rounded-xl bg-primary hover:bg-blue-800 text-white font-semibold text-sm shadow-sm hover:shadow transition-all flex items-center justify-center gap-2"
             >
               <CheckCircle2 size={16} />
@@ -258,152 +242,11 @@ export default function ExperimentWorkflowPage() {
       ) : (
         <ProductSpecificationBuilder
           initialCategory={session.category || 'laptop'}
+          initialSpecification={session.activeScenario?.isDynamic ? session.hiddenTargetConstraints : null}
           onConfirmSpecification={handleConfirmSpecification}
         />
       )}
 
-      {/* Secondary / Advanced: Researcher Predefined Scenario Calibration (Collapsible) */}
-      <div className="mt-4 pt-6 border-t border-slate-200">
-        <button
-          type="button"
-          onClick={() => setShowLegacyMode(!showLegacyMode)}
-          className="w-full p-4 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors flex items-center justify-between text-left"
-        >
-          <div className="flex items-center gap-2.5">
-            <SlidersHorizontal size={16} className="text-slate-500" />
-            <div>
-              <span className="text-xs font-bold text-slate-800">
-                Researcher Calibration Mode: Select from Predefined Static Scenarios
-              </span>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Use fixed benchmark scenarios from scenarios.json for reproducible algorithm verification.
-              </p>
-            </div>
-          </div>
-          <div className="text-slate-400">
-            {showLegacyMode ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-          </div>
-        </button>
-
-        {showLegacyMode && (
-          <div className="mt-4 p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  Predefined Benchmark Scenario Library
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Controlled tasks from the evaluation suite.
-                </p>
-              </div>
-              <div className="text-xs font-mono text-slate-400">
-                Category: {activeCategoryObj.name}
-              </div>
-            </div>
-
-            {/* Task Type Switcher */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => handleTaskTypeSwitch('specific')}
-                className={`p-4 rounded-xl border text-left transition-all ${
-                  session.searchType === 'specific'
-                    ? 'bg-blue-50/70 border-primary ring-2 ring-primary/20'
-                    : 'bg-white hover:bg-slate-50 border-slate-200'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900">Specific Product Discovery</span>
-                  {session.searchType === 'specific' && <CheckCircle2 size={14} className="text-primary" />}
-                </div>
-                <p className="text-xs text-slate-500 mt-1">Exact SKU / Title discovery benchmark</p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleTaskTypeSwitch('general')}
-                className={`p-4 rounded-xl border text-left transition-all ${
-                  session.searchType === 'general'
-                    ? 'bg-blue-50/70 border-primary ring-2 ring-primary/20'
-                    : 'bg-white hover:bg-slate-50 border-slate-200'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900">General Constraint Search</span>
-                  {session.searchType === 'general' && <CheckCircle2 size={14} className="text-primary" />}
-                </div>
-                <p className="text-xs text-slate-500 mt-1">Multi-attribute constraint satisfaction benchmark</p>
-              </button>
-            </div>
-
-            {/* Category pills */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {CATEGORIES.map((cat) => {
-                const isActive = session.category === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => handleCategorySwitch(cat.id)}
-                    className={`p-2.5 rounded-lg border text-left flex items-center gap-2 ${
-                      isActive
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    <CategoryIcon category={cat.id} size={16} />
-                    <span className="text-xs font-semibold">{cat.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Scenarios Stream */}
-            {scenariosLoading ? (
-              <div className="p-6 text-center text-xs text-slate-500">Loading benchmark scenarios...</div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {filteredScenarios.map((sc, idx) => {
-                  const isSelected = session.activeScenario?.id === sc.id;
-                  return (
-                    <div
-                      key={sc.id}
-                      onClick={() => handleSelectScenario(sc)}
-                      className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                        isSelected
-                          ? 'bg-blue-50/70 border-primary ring-2 ring-primary/20'
-                          : 'bg-slate-50 hover:bg-slate-100 border-slate-200'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
-                        <span>Scenario #{idx + 1}</span>
-                        {isSelected && <span className="text-primary font-bold">Selected</span>}
-                      </div>
-                      <div className="font-semibold text-xs text-slate-900 mt-1 line-clamp-2">
-                        {sc.search_type === 'specific'
-                          ? sc.target_product_title
-                          : sc.description || `Constraint Task ${sc.id}`}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                disabled={!session.activeScenario}
-                onClick={handleProceedWithScenario}
-                className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-semibold text-xs transition-colors flex items-center gap-2"
-              >
-                <span>Proceed with Selected Scenario</span>
-                <ArrowRight size={14} />
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
     </div>
   );
 }

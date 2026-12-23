@@ -34,6 +34,7 @@ export const CONDITION_RATING_KEYS = [
   'perceivedRelevance',
   'easeOfFinding',
   'returnIntention',
+  'repeatPurchaseIntention',
 ];
 
 const LIKERT_FIELD_KEYS = [
@@ -209,18 +210,24 @@ export function createInitialFeedback() {
       perceivedRelevance: null,
       easeOfFinding: null,
       returnIntention: null,
+      repeatPurchaseIntention: null,
+      targetRetrievalOutcome: null,
     },
     optimized: {
       overallSatisfaction: null,
       perceivedRelevance: null,
       easeOfFinding: null,
       returnIntention: null,
+      repeatPurchaseIntention: null,
+      targetRetrievalOutcome: null,
     },
     orchestrated: {
       overallSatisfaction: null,
       perceivedRelevance: null,
       easeOfFinding: null,
       returnIntention: null,
+      repeatPurchaseIntention: null,
+      targetRetrievalOutcome: null,
     },
   };
 
@@ -246,8 +253,8 @@ export function createInitialFeedback() {
 }
 
 function generateSessionId() {
-  const num = Math.floor(1000 + Math.random() * 9000);
-  return `SL-2026-${num}`;
+  const suffix = globalThis.crypto?.randomUUID?.() || Array.from({ length: 16 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');
+  return `SL-2026-${suffix}`;
 }
 
 export function createInitialSessionState(optionsOrSessionId = null, initialSearchType = null) {
@@ -281,14 +288,13 @@ export function createInitialSessionState(optionsOrSessionId = null, initialSear
     activeScenario: initialSpecificScenario,
     hiddenTargetProductId: initialSpecificScenario
       ? initialSpecificScenario.target_product_id
-      : 'ref-sam-458',
+      : null,
     hiddenTargetConstraints: null, // Private for general task /evaluate
-    selectedTargetProduct: {
-      id: 'ref-sam-458',
-      sku: 'RF45B9011-BESPOKE',
-      name: 'Samsung 458 L Bespoke AI Frost-Free Double Door Refrigerator',
-      category: 'refrigerator',
-    },
+    selectedTargetProduct: initialSpecificScenario ? {
+      id: initialSpecificScenario.target_product_id,
+      name: initialSpecificScenario.target_product_title,
+      category: initialCat,
+    } : null,
     selectedAttributes: catObj?.defaultAttributes ? { ...catObj.defaultAttributes } : {},
     relaxedConstraints: [],
     userQuery: '', // Always starts empty — never prefilled with reference_query
@@ -393,7 +399,7 @@ export function sessionReducer(state, action) {
       let nextHiddenConstraints = state.hiddenTargetConstraints;
 
       if (lockedSearchType === 'specific') {
-        if (!nextScenario || nextScenario.search_type !== 'specific') {
+        if ((!state.consentGiven && payload.specificPool?.length) || !nextScenario || nextScenario.search_type !== 'specific') {
           const pool =
             Array.isArray(payload.specificPool) && payload.specificPool.length > 0
               ? payload.specificPool
@@ -404,10 +410,8 @@ export function sessionReducer(state, action) {
         nextHiddenTargetId = nextScenario.target_product_id || null;
         nextHiddenConstraints = null;
       } else if (lockedSearchType === 'general') {
-        if (nextScenario && nextScenario.search_type === 'specific') {
-          nextScenario = null;
-          nextHiddenTargetId = null;
-        }
+        nextHiddenTargetId = null;
+        if (nextScenario && nextScenario.search_type === 'specific') nextScenario = null;
       }
 
       return {
@@ -420,10 +424,12 @@ export function sessionReducer(state, action) {
         activeScenario: nextScenario,
         hiddenTargetProductId: nextHiddenTargetId,
         hiddenTargetConstraints: nextHiddenConstraints,
+        selectedTargetProduct: lockedSearchType === "specific" && nextScenario ? { id: nextScenario.target_product_id, name: nextScenario.target_product_title, category: nextCategory } : null,
       };
     }
 
     case 'SELECT_SCENARIO': {
+      if (state.feedback.submitted) return state;
       const scenario = action.payload;
       if (!scenario) return state;
       const nextSearchType = scenario.search_type === 'general' ? 'general' : 'specific';
@@ -436,6 +442,7 @@ export function sessionReducer(state, action) {
         taskTypeAssigned: true,
         category: nextCategory,
         activeScenario: scenario,
+        selectedTargetProduct: nextSearchType === "specific" ? { id: scenario.target_product_id, name: scenario.target_product_title, category: nextCategory } : null,
         hiddenTargetProductId:
           nextSearchType === 'specific' ? scenario.target_product_id || null : null,
         hiddenTargetConstraints:
@@ -444,15 +451,19 @@ export function sessionReducer(state, action) {
         userQuery: scenarioChanged ? '' : state.userQuery,
         searchResults: scenarioChanged ? null : state.searchResults,
         evaluationMetrics: scenarioChanged ? null : state.evaluationMetrics,
+        feedback: scenarioChanged ? createInitialFeedback() : state.feedback,
         currentStep: Math.max(state.currentStep, 2),
       };
     }
 
     case 'SET_DYNAMIC_SPECIFICATION': {
+      if (state.feedback.submitted) return state;
       const spec = action.payload || {};
       const cat = normalizeCategoryId(spec.category || state.category);
       const targetConstraints =
         spec.constraints && typeof spec.constraints === 'object' ? spec.constraints : spec;
+      if (state.activeScenario?.isDynamic && cat === state.category &&
+          JSON.stringify(targetConstraints) === JSON.stringify(state.hiddenTargetConstraints)) return state;
       const scenarioId = `dynamic_spec_${cat}_${Date.now()}`;
       const dynamicScenario = {
         id: scenarioId,
@@ -469,16 +480,19 @@ export function sessionReducer(state, action) {
         taskTypeAssigned: true,
         category: cat,
         activeScenario: dynamicScenario,
+        selectedTargetProduct: null,
         hiddenTargetConstraints: targetConstraints,
         hiddenTargetProductId: null,
         userQuery: '',
         searchResults: null,
         evaluationMetrics: null,
+        feedback: createInitialFeedback(),
         currentStep: Math.max(state.currentStep, 2),
       };
     }
 
     case 'SET_SEARCH_TYPE': {
+      if (state.feedback.submitted) return state;
       const nextType = action.payload === 'general' ? 'general' : 'specific';
       if (nextType === state.searchType) return state;
       const nextScenario =
@@ -492,15 +506,18 @@ export function sessionReducer(state, action) {
         taskTypeAssigned: true,
         category: nextCat,
         activeScenario: nextScenario,
+        selectedTargetProduct: nextScenario ? { id: nextScenario.target_product_id, name: nextScenario.target_product_title, category: nextCat } : null,
         hiddenTargetProductId: nextScenario ? nextScenario.target_product_id : null,
         hiddenTargetConstraints: null,
         userQuery: '',
         searchResults: null,
         evaluationMetrics: null,
+        feedback: createInitialFeedback(),
       };
     }
 
     case 'SET_CATEGORY': {
+      if (state.feedback.submitted) return state;
       const nextCategory = normalizeCategoryId(action.payload);
       return {
         ...state,
@@ -509,16 +526,18 @@ export function sessionReducer(state, action) {
     }
 
     case 'SET_USER_QUERY': {
-      return {
-        ...state,
-        userQuery: String(action.payload ?? ''),
-      };
+      if (state.feedback.submitted) return state;
+      const userQuery = String(action.payload ?? '');
+      if (userQuery === state.userQuery) return state;
+      return { ...state, userQuery, searchResults: null, evaluationMetrics: null, feedback: createInitialFeedback() };
     }
 
     case 'SET_SEARCH_RESULTS': {
+      if (state.feedback.submitted) return state;
       const payload = action.payload || {};
       const comparisonOutput = payload.comparisonOutput || payload;
       const taskRecord = payload.taskRecord || null;
+      if (taskRecord && (taskRecord.scenario_id !== state.activeScenario?.id || taskRecord.query !== state.userQuery.trim())) return state;
       const nextTasksLog = taskRecord
         ? [...(state.tasksLog || []), taskRecord]
         : state.tasksLog || [];
@@ -526,6 +545,7 @@ export function sessionReducer(state, action) {
       return {
         ...state,
         searchResults: comparisonOutput,
+        feedback: createInitialFeedback(),
         evaluationMetrics: {
           baseline: comparisonOutput?.byCondition?.baseline?.evaluation || null,
           optimized: comparisonOutput?.byCondition?.optimized?.evaluation || null,
@@ -537,6 +557,7 @@ export function sessionReducer(state, action) {
     }
 
     case 'UPDATE_FEEDBACK_FIELD': {
+      if (state.feedback.submitted) return state;
       return {
         ...state,
         feedback: {
@@ -573,6 +594,7 @@ export function sessionReducer(state, action) {
     }
 
     case 'UPDATE_CONDITION_RATING': {
+      if (state.feedback.submitted) return state;
       const { conditionId, metricKey, value } = action.payload;
       const updatedConditionRatings = {
         ...(state.feedback.condition_ratings || {}),
@@ -735,22 +757,18 @@ export function ExperimentSessionProvider({ children }) {
       reloadScenarios,
       grantConsent: async () => {
         const ts = new Date().toISOString();
+        const specificPool = state.searchType === 'specific'
+          ? (await fetchScenarios()).specific
+          : [];
+        await upsertExperimentSession({
+          session_id: state.sessionId,
+          consent_given: true,
+          status: 'in_progress',
+        });
         dispatch({
           type: 'GRANT_CONSENT',
-          payload: {
-            timestamp: ts,
-            specificPool: scenarios.specific,
-          },
+          payload: { timestamp: ts, specificPool },
         });
-        try {
-          await upsertExperimentSession({
-            session_id: state.sessionId,
-            consent_given: true,
-            status: 'in_progress',
-          });
-        } catch {
-          // Non-fatal if session registration retries on task/submit
-        }
       },
       selectScenario: (scenario) => {
         dispatch({ type: 'SELECT_SCENARIO', payload: scenario });
@@ -788,6 +806,8 @@ export function ExperimentSessionProvider({ children }) {
         dispatch({ type: 'SET_USER_QUERY', payload: queryText });
       },
       runComparisonExperiment: async (overrideQuery) => {
+        if (!state.consentGiven) throw new Error('Please provide consent before continuing.');
+        if (state.feedback.submitted) throw new Error('This session has already been submitted. Start a new session to search again.');
         const activeQuery = String(
           overrideQuery !== undefined ? overrideQuery : state.userQuery
         ).trim();
@@ -862,6 +882,7 @@ export function ExperimentSessionProvider({ children }) {
           payload: { conditionId, metricKey, value },
         }),
       submitQuestionnaire: async () => {
+        if (!state.consentGiven) throw new Error('Please provide consent before continuing.');
         if (state.feedback.submitted) {
           throw new Error('This session has already been submitted.');
         }
@@ -890,8 +911,11 @@ export function ExperimentSessionProvider({ children }) {
           for (const metricKey of CONDITION_RATING_KEYS) {
             const mVal = condObj[metricKey];
             if (typeof mVal !== 'number' || !Number.isInteger(mVal) || mVal < 1 || mVal > 5) {
-              throw new Error('Please complete all four ratings (1–5) for each search experience.');
+              throw new Error('Please complete all ratings (1–5) for each search experience.');
             }
+          }
+          if (!['exact', 'alternative', 'none'].includes(condObj.targetRetrievalOutcome)) {
+            throw new Error('Please select a retrieval outcome for each search experience.');
           }
         }
 

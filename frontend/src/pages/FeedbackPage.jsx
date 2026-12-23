@@ -109,7 +109,7 @@ export default function FeedbackPage() {
   const conditionRatings = feedback.condition_ratings || {};
 
   // Check if participant has completed search
-  if (!session.searchResults) {
+  if (!session.consentGiven || !session.searchResults) {
     return (
       <div className="w-full max-w-[800px] mx-auto px-4 py-16 text-center space-y-4">
         <AlertTriangle size={36} className="text-amber-500 mx-auto" />
@@ -128,9 +128,9 @@ export default function FeedbackPage() {
   }
 
   // Calculate questionnaire completion percentage across all required responses:
-  // 1 (Target Retrieval) + 9 (Overall Likert) + 12 (3 systems × 4 ratings) + 1 (Preferred System) = 23
+  // Each system has a set of ratings and a separate target retrieval outcome.
   const perSystemRequiredCount =
-    orderedColumns.length * PER_SYSTEM_RATING_QUESTIONS.length;
+    orderedColumns.length * (PER_SYSTEM_RATING_QUESTIONS.length + 1);
   const totalRequired = LIKERT_QUESTIONS.length + perSystemRequiredCount + 2;
 
   let completedCount = 0;
@@ -142,6 +142,7 @@ export default function FeedbackPage() {
   });
   orderedColumns.forEach((colSlot) => {
     const condObj = conditionRatings[colSlot.conditionId] || {};
+    if (condObj.targetRetrievalOutcome) completedCount += 1;
     PER_SYSTEM_RATING_QUESTIONS.forEach((m) => {
       if (condObj[m.key] !== null && condObj[m.key] !== undefined) {
         completedCount += 1;
@@ -169,6 +170,7 @@ export default function FeedbackPage() {
       const sysLabel =
         colSlot.variantLabel || `System ${String.fromCharCode(65 + idx)}`;
       const condObj = conditionRatings[colSlot.conditionId] || {};
+      if (!condObj.targetRetrievalOutcome) errs.push(`Please select a retrieval outcome for ${sysLabel} in Section C.`);
       PER_SYSTEM_RATING_QUESTIONS.forEach((m) => {
         if (condObj[m.key] === null || condObj[m.key] === undefined) {
           errs.push(`Please rate "${m.label}" for ${sysLabel} in Section C.`);

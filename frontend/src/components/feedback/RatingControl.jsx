@@ -17,6 +17,10 @@ export const PER_SYSTEM_RATING_QUESTIONS = [
     key: 'returnIntention',
     label: 'Likelihood of Using This Search Experience Again',
   },
+  {
+    key: 'repeatPurchaseIntention',
+    label: 'Likelihood of Making Another Purchase Through This Platform',
+  },
 ];
 
 export default function RatingControl({
@@ -32,6 +36,8 @@ export default function RatingControl({
     perceivedRelevance: null,
     easeOfFinding: null,
     returnIntention: null,
+    repeatPurchaseIntention: null,
+    targetRetrievalOutcome: null,
   };
 
   const letterBadge = String.fromCharCode(65 + columnIndex);
@@ -100,6 +106,21 @@ export default function RatingControl({
             </div>
           );
         })}
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200/90 p-3 space-y-2">
+        <p className="text-xs font-semibold text-slate-800">Did you find the product you wanted?</p>
+        {[
+          ['exact', 'Yes, it matched my requirements'],
+          ['alternative', 'I found a suitable alternative'],
+          ['none', 'No suitable product'],
+        ].map(([value, label]) => (
+          <label key={value} className="flex items-center gap-2 text-xs text-slate-700">
+            <input type="radio" name={`outcome-${conditionId}`} checked={currentRatings.targetRetrievalOutcome === value}
+              onChange={() => onRateMetric(conditionId, 'targetRetrievalOutcome', value)} />
+            {label}
+          </label>
+        ))}
       </div>
 
       <div className="pt-1 flex justify-between text-[10px] font-mono text-slate-400 px-0.5">

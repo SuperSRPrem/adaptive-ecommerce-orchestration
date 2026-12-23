@@ -21,10 +21,9 @@ import {
 
 export default function WelcomePage() {
   const navigate = useNavigate();
-  const { session, setCategory, setSearchType, backendHealth } = useExperimentSession();
+  const { session, setSearchType, backendHealth } = useExperimentSession();
 
   const handleCategoryClick = (catId) => {
-    setCategory(catId);
     navigate(`/discover?category=${catId}`);
   };
 

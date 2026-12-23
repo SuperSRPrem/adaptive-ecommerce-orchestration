@@ -97,13 +97,15 @@ categories = [
 ]
 
 
-def usable_title(title):
+def usable_title(title, category):
     title = str(title).strip()
 
     if len(title) < 15 or len(title) > 220:
         return False
 
-    bad = [
+    text = title.lower()
+
+    common_bad = [
         "case", "cover", "charger",
         "cable", "replacement",
         "screen protector", "adapter",
@@ -112,12 +114,59 @@ def usable_title(title):
         "tray"
     ]
 
-    text = title.lower()
+    if any(x in text for x in common_bad):
+        return False
 
-    return not any(
-        x in text
-        for x in bad
-    )
+    category_rules = {
+        "phone": {
+            "required": [
+                "phone", "smartphone", "iphone", "galaxy",
+                "pixel", "moto", "nokia", "oneplus", "blu "
+            ],
+            "bad": [
+                "signal booster", "scan tool", "obd",
+                "camera shutter", "remote control",
+                "endoscope", "borescope", "inspection camera",
+                "flash drive", "memory stick", " otg ", "usb drive"
+            ]
+        },
+        "laptop": {
+            "required": [
+                "laptop", "notebook", "chromebook", "macbook",
+                "thinkpad", "ideapad"
+            ],
+            "bad": [
+                "ram for", "memory upgrade", "sodimm",
+                "laptop stand", "laptop bag", "docking station"
+            ]
+        },
+        "watch": {
+            "required": [
+                "watch", "smartwatch"
+            ],
+            "bad": []
+        },
+        "refrigerator": {
+            "required": [
+                "refrigerator", "fridge", "freezer"
+            ],
+            "bad": [
+                "refrigerator bar", "play kitchen", "kidkraft",
+                "toy kitchen", "refrigerator lock",
+                "insect screen", "refrigerator vent"
+            ]
+        }
+    }
+
+    rules = category_rules.get(category)
+
+    if not rules:
+        return True
+
+    if any(x in text for x in rules["bad"]):
+        return False
+
+    return any(x in text for x in rules["required"])
 
 
 def verify_specific(
@@ -192,7 +241,7 @@ for category in categories:
 
     cat = cat[
         cat["product_title"]
-        .apply(usable_title)
+        .apply(lambda title: usable_title(title, category))
     ]
 
     conditions = {
@@ -286,6 +335,7 @@ for category in categories:
                 added,
                 "valid scenarios"
             )
+
 
 # ======================================================
 # GENERAL SEARCH SCENARIOS

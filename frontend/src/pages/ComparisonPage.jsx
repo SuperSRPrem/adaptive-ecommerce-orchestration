@@ -19,7 +19,7 @@ export default function ComparisonPage() {
   const activeCategoryObj = getCategoryById(session.category);
 
   // If user arrived without results, prompt to execute query first
-  if (!resultsData || !resultsData.orderedColumns) {
+  if (!session.consentGiven || !resultsData || !resultsData.orderedColumns) {
     return (
       <div className="w-full max-w-[800px] mx-auto px-4 py-16 text-center space-y-4">
         <AlertTriangle size={36} className="text-amber-500 mx-auto" />
@@ -145,7 +145,7 @@ export default function ComparisonPage() {
                             />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h3 className="font-bold text-slate-900 line-clamp-2 leading-snug">
+                            <h3 className="font-bold text-slate-900 leading-snug">
                               {product.product_title}
                             </h3>
                             {product.product_color && (

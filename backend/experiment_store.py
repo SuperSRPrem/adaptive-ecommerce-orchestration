@@ -110,7 +110,7 @@ class ExperimentStore:
     def upsert_session(
         self,
         session_id: str,
-        consent_given: bool = True,
+        consent_given: bool = False,
         status: str = "in_progress",
     ) -> Dict[str, Any]:
         now = self._now_iso()
@@ -171,7 +171,6 @@ class ExperimentStore:
     def record_task(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         now = self._now_iso()
         session_id = str(payload["session_id"])
-        self.upsert_session(session_id=session_id, consent_given=True)
 
         results_by_mode = payload.get("results_by_mode", {})
         evaluations_by_mode = payload.get("evaluations_by_mode", {})
@@ -194,6 +193,17 @@ class ExperimentStore:
             return compact
 
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            session = conn.execute("SELECT consent_given, status FROM experiment_sessions WHERE session_id = ?", (session_id,)).fetchone()
+            if session is None or not session["consent_given"]:
+                raise ValueError("Consent must be recorded before logging a task.")
+            if session["status"] == "completed":
+                raise ValueError("This session has already been completed.")
+            existing = conn.execute("SELECT id, scenario_id, query, created_at FROM experiment_tasks WHERE session_id = ? AND task_number = ? ORDER BY id LIMIT 1", (session_id, int(payload.get("task_number", 1)))).fetchone()
+            if existing is not None:
+                if existing["scenario_id"] != payload["scenario_id"] or existing["query"] != payload["query"]:
+                    raise ValueError("This task number was already used for a different query.")
+                return {"status": "task_logged", "task_id": existing["id"], "session_id": session_id, "recorded_at": existing["created_at"]}
             cursor = conn.execute(
                 """
                 INSERT INTO experiment_tasks (
@@ -261,6 +271,10 @@ class ExperimentStore:
         session_id = str(payload["session_id"])
 
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            session = conn.execute("SELECT consent_given FROM experiment_sessions WHERE session_id = ?", (session_id,)).fetchone()
+            if session is None or not session["consent_given"]:
+                raise ValueError("Consent must be recorded before submitting feedback.")
             existing = conn.execute(
                 "SELECT submission_id, submitted_at FROM experiment_submissions WHERE session_id = ?",
                 (session_id,),
@@ -322,7 +336,7 @@ class ExperimentStore:
                     int(q["repeat_purchase_intention"]),
                     str(q["target_retrieval_outcome"]),
                     str(q["preferred_condition"]),
-                    json.dumps(q.get("condition_ratings", {})),
+                    json.dumps({**q.get("condition_ratings", {}), "_study_version": "2"}),
                     str(q.get("comments", "") or ""),
                     now,
                 ),
@@ -435,30 +449,17 @@ class ExperimentStore:
                 for m_key, vals in metrics_dict.items()
             }
 
-        # Aggregate condition-wise evaluation metrics across logged tasks (or submissions if tasks table empty)
+        # Link algorithmic results to the same completed task as the questionnaire.
         eval_records = []
-        if tasks:
-            for t in tasks:
+        for sub in submissions:
+            eval_obj = json.loads(sub["evaluations_json"] or "{}")
+            if eval_obj:
                 eval_records.append(
-                    {
-                        "search_type": t["search_type"],
-                        "baseline": json.loads(t["baseline_eval_json"] or "{}"),
-                        "optimized": json.loads(t["optimized_eval_json"] or "{}"),
-                        "orchestrated": json.loads(t["orchestrated_eval_json"] or "{}"),
-                    }
+                    {"search_type": sub["search_type"], **{
+                        mode: eval_obj.get(mode, {})
+                        for mode in ("baseline", "optimized", "orchestrated")
+                    }}
                 )
-        else:
-            for sub in submissions:
-                eval_obj = json.loads(sub["evaluations_json"] or "{}")
-                if eval_obj:
-                    eval_records.append(
-                        {
-                            "search_type": sub["search_type"],
-                            "baseline": eval_obj.get("baseline", {}),
-                            "optimized": eval_obj.get("optimized", {}),
-                            "orchestrated": eval_obj.get("orchestrated", {}),
-                        }
-                    )
 
         condition_eval_summary: Dict[str, Dict[str, Any]] = {}
         for mode in ("baseline", "optimized", "orchestrated"):
@@ -478,7 +479,7 @@ class ExperimentStore:
                     constraint_match_vals.append(float(m_eval["best_match_percent"]))
 
             condition_eval_summary[mode] = {
-                "evaluated_tasks": len(eval_records),
+                "evaluated_tasks": sum(bool(rec.get(mode)) for rec in eval_records),
                 "target_success_rate": round(sum(success_vals) / len(success_vals), 1)
                 if success_vals
                 else None,
@@ -570,13 +571,23 @@ class ExperimentStore:
             "optimized_condition_satisfaction",
             "orchestrated_condition_satisfaction",
             "comments",
+            "study_version",
+            "system_a_mode",
+            "system_b_mode",
+            "system_c_mode",
         ]
+        modes = ("baseline", "optimized", "orchestrated")
+        extra_metrics = ("perceivedRelevance", "easeOfFinding", "returnIntention", "repeatPurchaseIntention", "targetRetrievalOutcome")
+        headers.extend(f"{mode}_{metric}" for mode in modes for metric in extra_metrics)
         writer.writerow(headers)
 
         for sub in submissions:
             evals = json.loads(sub["evaluations_json"] or "{}")
             results_summary = json.loads(sub["results_summary_json"] or "{}")
             cond_ratings = json.loads(sub["condition_ratings_json"] or "{}")
+            assignment = json.loads(sub["assignment_json"] or "{}").get("columns", [])
+            assigned_modes = [col.get("conditionId") for col in assignment[:3]]
+            assigned_modes += [None] * (3 - len(assigned_modes))
 
             def extract_eval_cols(mode: str):
                 m_eval = evals.get(mode, {})
@@ -639,6 +650,9 @@ class ExperimentStore:
                     cond_ratings.get("optimized", {}).get("overallSatisfaction"),
                     cond_ratings.get("orchestrated", {}).get("overallSatisfaction"),
                     sub["comments"],
+                    cond_ratings.get("_study_version", "legacy"),
+                    *assigned_modes,
+                    *(cond_ratings.get(mode, {}).get(metric) for mode in modes for metric in extra_metrics),
                 ]
             )
 

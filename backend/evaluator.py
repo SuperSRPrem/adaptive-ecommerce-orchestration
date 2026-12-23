@@ -66,17 +66,25 @@ class Evaluator:
             return {
                 "target_success": False,
                 "best_match": 0,
+                "best_match_percent": 0,
                 "best_rank": None
             }
 
         scores = []
+        catalog = self.engine.products.set_index("product_id")
 
         for i, product in enumerate(
             results,
             start=1
         ):
 
-            row = pd.Series(product)
+            product_id = product.get("product_id")
+            if product_id not in catalog.index:
+                scores.append((i, 0))
+                continue
+            row = catalog.loc[product_id].copy()
+            # Use the returned fulfillment price, not the internal list price.
+            row["final_price"] = product.get("final_price", row["price"])
 
             score = (
                 self.engine
@@ -98,7 +106,7 @@ class Evaluator:
         return {
             # Full constraint satisfaction
             "target_success":
-                best_score >= 0.999,
+                best_score == 1.0,
 
             "best_match":
                 round(

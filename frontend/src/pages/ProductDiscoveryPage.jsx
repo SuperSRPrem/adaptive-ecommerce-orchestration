@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { CATEGORIES, getCategoryById, formatINR } from '../data/categories';
+import { CATEGORIES, getCategoryById, normalizeCategoryId, formatINR } from '../data/categories';
 import { searchProducts } from '../services/api';
 import { useExperimentSession } from '../hooks/useExperimentSession';
 import {
@@ -23,10 +23,11 @@ export default function ProductDiscoveryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { backendHealth, showToast } = useExperimentSession();
 
-  const initialCat = searchParams.get('category') || 'laptop';
-  const initialQuery = searchParams.get('q') || '17 inch gaming laptop';
-  const initialMode = searchParams.get('mode') || 'orchestrated';
-  const initialType = searchParams.get('type') || 'specific';
+  const initialCat = normalizeCategoryId(searchParams.get('category'));
+  const initialExample = getCategoryById(initialCat).discoveryExamples[0];
+  const initialQuery = searchParams.get('q') || initialExample.query;
+  const initialMode = ['baseline', 'optimized', 'orchestrated'].includes(searchParams.get('mode')) ? searchParams.get('mode') : 'orchestrated';
+  const initialType = ['specific', 'general'].includes(searchParams.get('type')) ? searchParams.get('type') : initialExample.searchType;
 
   const [category, setCategory] = useState(initialCat);
   const [query, setQuery] = useState(initialQuery);
@@ -38,6 +39,7 @@ export default function ProductDiscoveryPage() {
   const [error, setError] = useState(null);
   const [searchResponse, setSearchResponse] = useState(null);
   const [hasSearched, setHasSearched] = useState(false);
+  const latestRequest = useRef(0);
 
   const activeCategoryObj = getCategoryById(category);
 
@@ -53,8 +55,10 @@ export default function ProductDiscoveryPage() {
         return;
       }
 
+      const requestId = ++latestRequest.current;
       setIsLoading(true);
       setError(null);
+      setSearchResponse(null);
       setHasSearched(true);
 
       // Update URL parameters
@@ -73,11 +77,11 @@ export default function ProductDiscoveryPage() {
           search_type: t,
           k: kCount,
         });
-        setSearchResponse(response);
+        if (requestId === latestRequest.current) setSearchResponse(response);
       } catch (err) {
-        setError(err.message || 'Search execution failed.');
+        if (requestId === latestRequest.current) setError(err.message || 'Search execution failed.');
       } finally {
-        setIsLoading(false);
+        if (requestId === latestRequest.current) setIsLoading(false);
       }
     },
     [query, category, mode, searchType, kCount, setSearchParams, showToast]
@@ -320,11 +324,11 @@ export default function ProductDiscoveryPage() {
             {searchResponse.orchestration_triggered ? (
               <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center gap-1">
                 <CheckCircle2 size={12} />
-                Orchestration Triggered (Stockout Recovered)
+                {searchResponse.decision_trace?.selected_action === 'partner_exact_recovery' ? 'Exact Product Recovered' : searchResponse.decision_trace?.selected_action === 'substitute_recovery' ? 'Substitutes Found' : 'Stockout — No Recovery'}
               </span>
             ) : (
               <span className="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                Internal Inventory Fulfillment
+                {searchResponse.results?.length ? 'Internal Inventory Fulfillment' : 'No Matching Products'}
               </span>
             )}
             <span className="text-slate-500">

@@ -562,3 +562,70 @@ test('API base URL resolution uses Render in production, localhost in developmen
     globalThis.fetch = originalFetch;
   }
 });
+
+test('Category defaults and submitted specifications match on first render, reset, and edit', async () => {
+  const { SPEC_OPTIONS, getDefaults, buildTarget } = await import('../src/data/specifications.js');
+  const expected = {
+    laptop: { min_price: 40000, max_price: 80000, min_ram_gb: 16, min_storage_gb: 512, min_screen_size: 15, max_screen_size: 17.5 },
+    phone: { min_price: 20000, max_price: 60000, min_ram_gb: 8, min_storage_gb: 128, min_screen_size: 5.5, max_screen_size: 6.7 },
+    watch: { min_price: 5000, max_price: 35000, feature: 'gps' },
+    refrigerator: { min_price: 25000, max_price: 80000, min_capacity_cu_ft: 3, max_capacity_cu_ft: 4.5 },
+  };
+  for (const category of Object.keys(expected)) {
+    const defaults = getDefaults(category);
+    const target = buildTarget(category, defaults);
+    assert.deepEqual(target, { category, ...expected[category], color: 'black', brand: null });
+    assert.deepEqual(buildTarget(category, getDefaults(category, target)), target);
+    const cfg = SPEC_OPTIONS[category];
+    const unrestricted = buildTarget(category, {
+      ...defaults, minPrice: cfg.budget.min, maxPrice: cfg.budget.max,
+      minScreen: cfg.screen?.min ?? null, maxScreen: cfg.screen?.max ?? null,
+      ram: null, storage: null, color: 'any', brand: 'Any', feature: null, capacity: null,
+    });
+    assert.deepEqual(unrestricted, { category, color: null, brand: null });
+  }
+  const small = buildTarget('refrigerator', { ...getDefaults('refrigerator'), capacity: 1.7 });
+  assert.equal(small.max_capacity_cu_ft, 2.5);
+  assert.equal(small.min_capacity_cu_ft, undefined);
+  for (const wrong of ['min_ram_gb', 'min_storage_gb', 'min_screen_size', 'feature']) {
+    assert.equal(small[wrong], undefined);
+  }
+});
+
+test('Changing a query or task clears its ratings and results without changing blinded assignment', () => {
+  const state = createInitialSessionState({ taskType: 'general' });
+  const original = sessionReducer(state, { type: 'SET_DYNAMIC_SPECIFICATION', payload: { category: 'phone', min_ram_gb: 8 } });
+  const withFeedback = {
+    ...original, userQuery: 'phone query', searchResults: { query: 'phone query' },
+    evaluationMetrics: { baseline: {} }, feedback: { ...original.feedback, overall_satisfaction: 5, preferred_condition: 'baseline' },
+  };
+  const changed = sessionReducer(withFeedback, { type: 'SET_USER_QUERY', payload: 'another phone query' });
+  assert.equal(changed.searchResults, null);
+  assert.equal(changed.evaluationMetrics, null);
+  assert.equal(changed.feedback.overall_satisfaction, null);
+  assert.equal(changed.feedback.preferred_condition, '');
+  assert.deepEqual(changed.experimentAssignment, state.experimentAssignment);
+  const newTask = sessionReducer(withFeedback, { type: 'SET_DYNAMIC_SPECIFICATION', payload: { category: 'laptop', min_ram_gb: 16 } });
+  assert.equal(newTask.searchResults, null);
+  assert.equal(newTask.feedback.overall_satisfaction, null);
+  assert.equal(newTask.hiddenTargetProductId, null);
+  const lateResult = sessionReducer(newTask, {
+    type: 'SET_SEARCH_RESULTS', payload: {
+      comparisonOutput: { query: 'phone query' },
+      taskRecord: { query: 'phone query', scenario_id: original.activeScenario.id },
+    },
+  });
+  assert.equal(lateResult, newTask);
+});
+
+test('Initial specific assignment uses the current backend scenario pool upon consent', () => {
+  const initial = createInitialSessionState({ taskType: 'specific' });
+  const scenario = { id: 'new_case', search_type: 'specific', category: 'phone', target_product_id: 'B01CR1FQMG', target_product_title: 'Apple iPhone 6S' };
+  const consented = sessionReducer(initial, { type: 'GRANT_CONSENT', payload: { specificPool: [scenario] } });
+  assert.equal(consented.activeScenario.id, scenario.id);
+  assert.equal(consented.hiddenTargetProductId, scenario.target_product_id);
+  assert.equal(consented.selectedTargetProduct.id, scenario.target_product_id);
+  assert.equal(consented.category, scenario.category);
+  assert.equal(consented.userQuery, '');
+  assert.equal(createInitialSessionState({ taskType: 'general' }).hiddenTargetProductId, null);
+});

@@ -29,7 +29,7 @@ export default function QueryPage() {
   const isSpecificTask = session.searchType === 'specific';
 
   // If user arrived without selecting a scenario or defining specs, redirect to /experiment
-  if (!activeScenario) {
+  if (!session.consentGiven || !activeScenario) {
     return (
       <div className="w-full max-w-[800px] mx-auto px-4 py-16 text-center space-y-4">
         <AlertTriangle size={36} className="text-amber-500 mx-auto" />
@@ -83,7 +83,7 @@ export default function QueryPage() {
         sessionId={session.sessionId}
         stageKey="query"
         title="What to do"
-        message="Write your search query as if you were a customer looking for the product or specifications which you just entered. Next, you’ll compare the search results returned for your query."
+        message="Write your search query as if you were a customer looking for the product or specifications you just selected. Next, you’ll compare the search results returned for your query."
       />
 
       {/* Step Header */}
@@ -180,7 +180,7 @@ export default function QueryPage() {
                 <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs shadow-2xs">
                   <div className="text-slate-400 font-mono text-[10px] uppercase font-bold">RAM</div>
                   <div className="font-bold text-slate-900 font-mono mt-0.5">
-                    {constraints.min_ram_gb || constraints.ram_gb} GB or more
+                    {constraints.min_ram_gb || constraints.ram_gb} GB{constraints.min_ram_gb ? ' or more' : ''}
                   </div>
                 </div>
               )}
@@ -192,7 +192,7 @@ export default function QueryPage() {
                   <div className="font-bold text-slate-900 font-mono mt-0.5">
                     {(() => {
                       const val = constraints.min_storage_gb || constraints.storage_gb;
-                      return val >= 1024 ? `${val / 1024} TB or more` : `${val} GB or more`;
+                      return (val >= 1024 ? `${val / 1024} TB` : `${val} GB`) + (constraints.min_storage_gb ? ' or more' : '');
                     })()}
                   </div>
                 </div>
@@ -231,11 +231,11 @@ export default function QueryPage() {
               )}
 
               {/* Refrigerator Capacity */}
-              {constraints.min_capacity_cu_ft && (
+              {(constraints.min_capacity_cu_ft || constraints.max_capacity_cu_ft) && (
                 <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs shadow-2xs">
                   <div className="text-slate-400 font-mono text-[10px] uppercase font-bold">Capacity</div>
                   <div className="font-bold text-slate-900 font-mono mt-0.5">
-                    {constraints.min_capacity_cu_ft} cu. ft. or more
+                    {constraints.min_capacity_cu_ft && constraints.max_capacity_cu_ft ? `${constraints.min_capacity_cu_ft}–${constraints.max_capacity_cu_ft} cu. ft.` : constraints.max_capacity_cu_ft ? `Up to ${constraints.max_capacity_cu_ft} cu. ft.` : `${constraints.min_capacity_cu_ft} cu. ft. or more`}
                   </div>
                 </div>
               )}
@@ -279,6 +279,8 @@ export default function QueryPage() {
           <textarea
             id="participant-query-input"
             rows={3}
+            maxLength={500}
+            disabled={isRunning}
             value={session.userQuery || ''}
             onChange={(e) => handleQueryChange(e.target.value)}
             placeholder="Type your search query in your own words..."

@@ -28,7 +28,7 @@ scenario = next(
     x
     for x in scenarios["specific"]
     if x["id"]
-    == "laptop_partner_recovery"
+    == "laptop_partner_recovery_1"
 )
 
 

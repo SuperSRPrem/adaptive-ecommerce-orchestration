@@ -94,3 +94,337 @@
     {
       "id": "laptop_normal_2",
       "search_type": "specific",
+      "category": "laptop",
+      "scenario_type": "normal",
+      "target_product_id": "B00M9K7L8S",
+      "target_product_title": "(Renewed) Samsung Chromebook XE303C12-A01 11.6-inch, Exynos 5250, 2GB RAM, 16GB SSD, Silver",
+      "target_brand": "Samsung Electronics",
+      "internal_stock": 1,
+      "partner_available": 1,
+      "reference_query": "(Renewed) Samsung Chromebook XE303C12-A01 11.6-inch, Exynos 5250, 2GB RAM, 16GB SSD, Silver",
+      "expected_orchestration": false
+    },
+    {
+      "id": "laptop_partner_recovery_1",
+      "search_type": "specific",
+      "category": "laptop",
+      "scenario_type": "partner_recovery",
+      "target_product_id": "B00VQR7MVQ",
+      "target_product_title": "(Renewed) Apple MacBook Pro MD101LL/A 13.3-inch Laptop (2.5Ghz, 4GB RAM, 500GB HD)",
+      "target_brand": "Apple",
+      "internal_stock": 0,
+      "partner_available": 1,
+      "reference_query": "(Renewed) Apple MacBook Pro MD101LL/A 13.3-inch Laptop (2.5Ghz, 4GB RAM, 500GB HD)",
+      "expected_orchestration": true
+    },
+    {
+      "id": "laptop_partner_recovery_2",
+      "search_type": "specific",
+      "category": "laptop",
+      "scenario_type": "partner_recovery",
+      "target_product_id": "B013HD3INW",
+      "target_product_title": "Apple MacBook Air MJVE2LL/A 13-inch Laptop 1.6GHz Core i5,4GB RAM,128GB SSD (Renewed)",
+      "target_brand": "Apple",
+      "internal_stock": 0,
+      "partner_available": 1,
+      "reference_query": "Apple MacBook Air MJVE2LL/A 13-inch Laptop 1.6GHz Core i5,4GB RAM,128GB SSD (Renewed)",
+      "expected_orchestration": true
+    },
+    {
+      "id": "laptop_substitute_only_1",
+      "search_type": "specific",
+      "category": "laptop",
+      "scenario_type": "substitute_only",
+      "target_product_id": "B077QXGF6R",
+      "target_product_title": "Lenovo Legion Y520 Gaming Laptop - i7-7700HQ, 16GB RAM, 256GB PCIe SSD, NVIDIA GTX 1060 (6GB), FHD IPS 1920x1080",
+      "target_brand": "Lenovo",
+      "internal_stock": 0,
+      "partner_available": 0,
+      "reference_query": "Lenovo Legion Y520 Gaming Laptop - i7-7700HQ, 16GB RAM, 256GB PCIe SSD, NVIDIA GTX 1060 (6GB), FHD IPS 1920x1080",
+      "expected_orchestration": true
+    },
+    {
+      "id": "laptop_substitute_only_2",
+      "search_type": "specific",
+      "category": "laptop",
+      "scenario_type": "substitute_only",
+      "target_product_id": "B07BBKK2JJ",
+      "target_product_title": "Lenovo ThinkPad P52s 20LB0028US Laptop (Windows 10 Pro, Intel Core i7-8550U, 15.6\" LED-Lit Screen, Storage: 512 GB, RAM: 16 GB) Black",
+      "target_brand": "Lenovo",
+      "internal_stock": 0,
+      "partner_available": 0,
+      "reference_query": "Lenovo ThinkPad P52s 20LB0028US Laptop (Windows 10 Pro, Intel Core i7-8550U, 15.6\" LED-Lit Screen, Storage: 512 GB, RAM: 16 GB) Black",
+      "expected_orchestration": true
+    },
+    {
+      "id": "watch_normal_1",
+      "search_type": "specific",
+      "category": "watch",
+      "scenario_type": "normal",
+      "target_product_id": "B00KVHEL8E",
+      "target_product_title": "Pebble Steel Smartwatch Stainless",
+      "target_brand": "Pebble",
+      "internal_stock": 1,
+      "partner_available": 0,
+      "reference_query": "Pebble Steel Smartwatch Stainless",
+      "expected_orchestration": false
+    },
+    {
+      "id": "watch_normal_2",
+      "search_type": "specific",
+      "category": "watch",
+      "scenario_type": "normal",
+      "target_product_id": "B00PTBZP6E",
+      "target_product_title": "Samsung Gear S Smartwatch, White 4GB (AT&T)",
+      "target_brand": "Samsung Electronics",
+      "internal_stock": 1,
+      "partner_available": 0,
+      "reference_query": "Samsung Gear S Smartwatch, White 4GB (AT&T)",
+      "expected_orchestration": false
+    },
+    {
+      "id": "watch_partner_recovery_1",
+      "search_type": "specific",
+      "category": "watch",
+      "scenario_type": "partner_recovery",
+      "target_product_id": "B0106IS5XY",
+      "target_product_title": "Pebble Time Smartwatch - Black",
+      "target_brand": "Pebble",
+      "internal_stock": 0,
+      "partner_available": 1,
+      "reference_query": "Pebble Time Smartwatch - Black",
+      "expected_orchestration": true
+    },
+    {
+      "id": "watch_partner_recovery_2",
+      "search_type": "specific",
+      "category": "watch",
+      "scenario_type": "partner_recovery",
+      "target_product_id": "B015N8XRHG",
+      "target_product_title": "Pebble Time Round 14mm Smartwatch for Apple/Android Devices - Silver/Stone",
+      "target_brand": "Pebble",
+      "internal_stock": 0,
+      "partner_available": 1,
+      "reference_query": "Pebble Time Round 14mm Smartwatch for Apple/Android Devices - Silver/Stone",
+      "expected_orchestration": true
+    },
+    {
+      "id": "watch_substitute_only_1",
+      "search_type": "specific",
+      "category": "watch",
+      "scenario_type": "substitute_only",
+      "target_product_id": "B00ZCZV71O",
+      "target_product_title": "VTech Kidizoom Smartwatch DX, Purple",
+      "target_brand": "VTech",
+      "internal_stock": 0,
+      "partner_available": 0,
+      "reference_query": "VTech Kidizoom Smartwatch DX, Purple",
+      "expected_orchestration": true
+    },
+    {
+      "id": "watch_substitute_only_2",
+      "search_type": "specific",
+      "category": "watch",
+      "scenario_type": "substitute_only",
+      "target_product_id": "B07GKPKL3T",
+      "target_product_title": "1.5 \"Touch Kids Game Smart Watch [Walkie Talkie Edition] for Ages 3-12 Boys Girls Toddlers Digital Wrist Watch with Camera Pedometer Alarm Kids Electronic Learning Toy Birthday Gift-Pink",
+      "target_brand": "GBD",
+      "internal_stock": 0,
+      "partner_available": 0,
+      "reference_query": "1.5 \"Touch Kids Game Smart Watch [Walkie Talkie Edition] for Ages 3-12 Boys Girls Toddlers Digital Wrist Watch with Camera Pedometer Alarm Kids Electronic Learning Toy Birthday Gift-Pink",
+      "expected_orchestration": true
+    },
+    {
+      "id": "refrigerator_normal_1",
+      "search_type": "specific",
+      "category": "refrigerator",
+      "scenario_type": "normal",
+      "target_product_id": "B003TJA9DW",
+      "target_product_title": "Bull Outdoor Products 11001 Stainless Steel Front Panel Refrigerator",
+      "target_brand": "Bull Outdoor Products",
+      "internal_stock": 1,
+      "partner_available": 1,
+      "reference_query": "Bull Outdoor Products 11001 Stainless Steel Front Panel Refrigerator",
+      "expected_orchestration": false
+    },
+    {
+      "id": "refrigerator_normal_2",
+      "search_type": "specific",
+      "category": "refrigerator",
+      "scenario_type": "normal",
+      "target_product_id": "B0083H1INK",
+      "target_product_title": "NewAir Beverage Refrigerator Cooler with 126 Can Capacity - Mini Bar Beer Fridge with Right Hinge Glass Door - Cools to 34F - AB-1200 - Stainless Steel",
+      "target_brand": "NewAir",
+      "internal_stock": 1,
+      "partner_available": 0,
+      "reference_query": "NewAir Beverage Refrigerator Cooler with 126 Can Capacity - Mini Bar Beer Fridge with Right Hinge Glass Door - Cools to 34F - AB-1200 - Stainless Steel",
+      "expected_orchestration": false
+    },
+    {
+      "id": "refrigerator_partner_recovery_1",
+      "search_type": "specific",
+      "category": "refrigerator",
+      "scenario_type": "partner_recovery",
+      "target_product_id": "B00IR8H55A",
+      "target_product_title": "RCA RFR322-B RFR322 3.2 Cu Ft Single Door Mini Fridge with Freezer, Platinum, Stainless",
+      "target_brand": "RCA",
+      "internal_stock": 0,
+      "partner_available": 1,
+      "reference_query": "RCA RFR322-B RFR322 3.2 Cu Ft Single Door Mini Fridge with Freezer, Platinum, Stainless",
+      "expected_orchestration": true
+    },
+    {
+      "id": "refrigerator_partner_recovery_2",
+      "search_type": "specific",
+      "category": "refrigerator",
+      "scenario_type": "partner_recovery",
+      "target_product_id": "B00MMRFQR6",
+      "target_product_title": "Midea WHS-87LSS1 Refrigerator, 2.4 Cubic Feet, Stainless Steel",
+      "target_brand": "Midea",
+      "internal_stock": 0,
+      "partner_available": 1,
+      "reference_query": "Midea WHS-87LSS1 Refrigerator, 2.4 Cubic Feet, Stainless Steel",
+      "expected_orchestration": true
+    },
+    {
+      "id": "refrigerator_substitute_only_1",
+      "search_type": "specific",
+      "category": "refrigerator",
+      "scenario_type": "substitute_only",
+      "target_product_id": "B000WCVV4A",
+      "target_product_title": "3.2 Cubic Foot Refrigerator Freezer",
+      "target_brand": "RCA",
+      "internal_stock": 0,
+      "partner_available": 0,
+      "reference_query": "3.2 Cubic Foot Refrigerator Freezer",
+      "expected_orchestration": true
+    },
+    {
+      "id": "refrigerator_substitute_only_2",
+      "search_type": "specific",
+      "category": "refrigerator",
+      "scenario_type": "substitute_only",
+      "target_product_id": "B00O46OU8E",
+      "target_product_title": "Avanti AVAAR4446B Refrigerator, Energy Star, Defrost, Glass Shelves, Compact, 4.4 cu. ft.",
+      "target_brand": "Avanti",
+      "internal_stock": 0,
+      "partner_available": 0,
+      "reference_query": "Avanti AVAAR4446B Refrigerator, Energy Star, Defrost, Glass Shelves, Compact, 4.4 cu. ft.",
+      "expected_orchestration": true
+    }
+  ],
+  "general": [
+    {
+      "id": "phone_general_1",
+      "search_type": "general",
+      "category": "phone",
+      "target_constraints": {
+        "max_price": 20000,
+        "ram_gb": 6,
+        "storage_gb": 64,
+        "screen_inches": 6.53,
+        "color": "white"
+      },
+      "reference_query": "white phone under 20000 with 6gb ram and 64gb storage 6.53 inch",
+      "reference_product_id": "B087LY84RT",
+      "reference_product_title": "TCL 10L, Unlocked Android Smartphone with 6.53\" FHD + LCD Display, 48MP Quad Rear Camera System, 64GB+6GB RAM, 4000mAh Battery - Arctic White"
+    },
+    {
+      "id": "phone_general_2",
+      "search_type": "general",
+      "category": "phone",
+      "target_constraints": {
+        "max_price": 100000,
+        "ram_gb": 6,
+        "storage_gb": 128,
+        "screen_inches": 6.2,
+        "color": "silver"
+      },
+      "reference_query": "silver phone under 100000 with 6gb ram and 128gb storage 6.2 inch",
+      "reference_product_id": "B07LGDF34X",
+      "reference_product_title": "BLU VIVO XI+ - 6.2\" Full HD+ Smartphone GSM Unlocked and Verizon Compatible, 128GB+6GB RAM, AI Dual Cameras -Silver"
+    },
+    {
+      "id": "laptop_general_1",
+      "search_type": "general",
+      "category": "laptop",
+      "target_constraints": {
+        "max_price": 80000,
+        "ram_gb": 8,
+        "storage_gb": 512,
+        "screen_inches": 17.3,
+        "color": "blue"
+      },
+      "reference_query": "blue laptop under 80000 with 8gb ram and 512gb storage 17.3 inch",
+      "reference_product_id": "B0913F4DL7",
+      "reference_product_title": "Lenovo IdeaPad 3 17.3\" Laptop, 17.3\" HD+ (1600 x 900) Display, AMD Ryzen 5 5500U Processor, 8GB DDR4 RAM, 512GB M.2 SSD Storage, AMD Radeon 7 Graphics, Windows 10 Home, 82KV003MUS, Abyss Blue"
+    },
+    {
+      "id": "laptop_general_2",
+      "search_type": "general",
+      "category": "laptop",
+      "target_constraints": {
+        "max_price": 70000,
+        "ram_gb": 4,
+        "storage_gb": 32,
+        "screen_inches": 11.6,
+        "color": "red"
+      },
+      "reference_query": "red laptop under 70000 with 4gb ram and 32gb storage 11.6 inch",
+      "reference_product_id": "B07H5B75SY",
+      "reference_product_title": "ASUS Chromebook C223 11.6\" HD Chromebook Laptop, Intel Dual-Core Celeron N3350 Processor (up to 2.4GHz), 4GB RAM, 32GB eMMC Storage, Premium Design, Red, C223NA-DH02-RD"
+    },
+    {
+      "id": "watch_general_1",
+      "search_type": "general",
+      "category": "watch",
+      "target_constraints": {
+        "max_price": 40000,
+        "color": "brown",
+        "brand": "diesel"
+      },
+      "reference_query": "diesel brown watch under 40000",
+      "reference_product_id": "B08XZXTD2V",
+      "reference_product_title": "Diesel On Men's 48mm Axial Stainless Steel and Leather Touchscreen Smart Watch, Color: Gunmetal, Brown (Model: DZT2032)"
+    },
+    {
+      "id": "watch_general_2",
+      "search_type": "general",
+      "category": "watch",
+      "target_constraints": {
+        "max_price": 60000,
+        "ram_gb": 1,
+        "color": "black"
+      },
+      "reference_query": "black watch under 60000 with 1gb ram",
+      "reference_product_id": "B08WC5P6B3",
+      "reference_product_title": "TicWatch Pro S smartwatch with 1GB RAM Memory 2-30 Days Battery Life Built-in GPS IP68 Waterproof 24h Heart Rate Monitoring Sleep Tracking Wear OS by Google smartwatch for Men and Women"
+    },
+    {
+      "id": "refrigerator_general_1",
+      "search_type": "general",
+      "category": "refrigerator",
+      "target_constraints": {
+        "max_price": 100000,
+        "color": "black",
+        "brand": "homelabs"
+      },
+      "reference_query": "homelabs black refrigerator under 100000",
+      "reference_product_id": "B0786TJC33",
+      "reference_product_title": "hOmeLabs Beverage Refrigerator and Cooler - 120 Can Mini Fridge with Glass Door for Soda Beer or Wine - Small Drink Dispenser Machine for Office or Bar with Adjustable Removable Shelves"
+    },
+    {
+      "id": "refrigerator_general_2",
+      "search_type": "general",
+      "category": "refrigerator",
+      "target_constraints": {
+        "max_price": 110000,
+        "color": "black",
+        "brand": "frestec"
+      },
+      "reference_query": "frestec black refrigerator under 110000",
+      "reference_product_id": "B091NTTHLJ",
+      "reference_product_title": "Mini Fridge,1.7 Cu.Ft. Small Refrigerator,Energy Star Small Fridge,One-touch Easy Defrost,6 Temperature Settings,Low Noise,Reversible Doors,Compact Refrigerator for Bedroom,Office,Dorm,Basement (Black)"
+    }
+  ]
+}
