@@ -49,10 +49,10 @@ def metrics(results, exact, judged, k):
     }
 
 
-def data_provenance():
+def data_provenance(data_dir=BACKEND / "data"):
     return {
-        "catalog_sha256": hashlib.sha256((BACKEND / "data" / "products.csv").read_bytes()).hexdigest(),
-        "labels_sha256": hashlib.sha256((BACKEND / "data" / "query_products.csv").read_bytes()).hexdigest(),
+        "catalog_sha256": hashlib.sha256((data_dir / "products.csv").read_bytes()).hexdigest(),
+        "labels_sha256": hashlib.sha256((data_dir / "query_products.csv").read_bytes()).hexdigest(),
         "python": platform.python_version(), "numpy": np.__version__,
         "pandas": pd.__version__, "scikit_learn": sklearn.__version__,
     }
@@ -68,22 +68,26 @@ def main():
     parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--embedding-model", default=MINILM_MODEL)
     parser.add_argument("--allow-model-download", action="store_true")
-    parser.add_argument("--output-dir", type=Path, default=BACKEND / "data" / "retrieval_benchmarks")
+    parser.add_argument("--data-dir", type=Path, default=BACKEND / "data")
+    parser.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
-    if any("minilm" in name for name in args.models) and args.output_dir == BACKEND / "data" / "retrieval_benchmarks":
+    args.data_dir = args.data_dir.resolve()
+    default_output = args.data_dir / "retrieval_benchmarks"
+    args.output_dir = (args.output_dir or default_output).resolve()
+    if any("minilm" in name for name in args.models) and args.output_dir == default_output:
         parser.error("Use a separate --output-dir for MiniLM runs to preserve the existing benchmark.")
     if not 1 <= args.k <= 20:
         parser.error("--k must be 1–20")
     if len(set(args.models)) != len(args.models) or len(set(args.modes)) != len(args.modes):
         parser.error("Duplicate model or mode")
-    ground = pd.read_csv(BACKEND / "data" / "query_products.csv", dtype={"product_id": str})
+    ground = pd.read_csv(args.data_dir / "query_products.csv", dtype={"product_id": str})
     if ground.groupby("query_id")["split"].nunique().max() != 1:
         raise ValueError("A query ID occurs in both train and test splits.")
     # Reject identical query strings shared across splits (case-insensitive).
     grouped = ground.assign(query_key=ground["query"].str.strip().str.lower()).groupby("query_key")
     overlap = set(grouped["split"].nunique().loc[lambda n: n > 1].index)
     ground = ground[~ground["query"].str.strip().str.lower().isin(overlap)]
-    reference = SearchEngine()
+    reference = SearchEngine(path=str(args.data_dir / "products.csv"))
     cases = list(eligible_queries(reference, ground, args.split))
     if not cases:
         raise ValueError("No eligible queries")
@@ -93,7 +97,7 @@ def main():
     initialization = {}
     for model in args.models:
         started = time.perf_counter()
-        engine = SearchEngine(retrieval_model=model, embedding_model=args.embedding_model,
+        engine = SearchEngine(path=str(args.data_dir / "products.csv"), retrieval_model=model, embedding_model=args.embedding_model,
                               local_files_only=not args.allow_model_download)
         initialization[model] = time.perf_counter() - started
         # Warm-up outside timed runs; no relevance labels used.
@@ -126,7 +130,7 @@ def main():
                 "eligible_queries": len(cases), "excluded_cross_split_query_strings": len(overlap),
                 "initialization_seconds": initialization,
                 "embedding_model": args.embedding_model if any("minilm" in name for name in args.models) else None,
-                **data_provenance(),
+                **data_provenance(args.data_dir),
                 "note": "Incomplete ESCI judgments: unjudged items are not counted as known exact matches; "
                         "judged_at_k reports coverage. Catalog and simulated inventory fixed; no tuning."}
     (args.output_dir / f"{prefix}_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
