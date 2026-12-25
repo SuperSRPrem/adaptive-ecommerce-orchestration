@@ -1,0 +1,47 @@
+{
+  "split": "test",
+  "model": "hybrid_minilm",
+  "k": 5,
+  "eligible_queries": 222,
+  "queries_with_known_exact_target": 56,
+  "conditions": [
+    "natural",
+    "in_stock",
+    "partner_low_cost",
+    "partner_high_cost",
+    "no_partner"
+  ],
+  "policies": [
+    "internal_only",
+    "legacy",
+    "exact_first",
+    "federated",
+    "adaptive",
+    "adaptive_no_price",
+    "adaptive_no_delay",
+    "adaptive_no_gate",
+    "adaptive_no_penalties",
+    "adaptive_no_preserve"
+  ],
+  "development_per_category": 0,
+  "cross_split_strings_excluded": 0,
+  "bootstrap_replicates": 2000,
+  "bootstrap_seed": 20261225,
+  "bootstrap_note": "Paired query bootstrap, pointwise 95% intervals; not corrected for multiple comparisons.",
+  "latency_note": "Routing time only; semantic scores shared, preparation cost included for new policies. Host-dependent.",
+  "target_rule": "Top positive relevance product before inventory, deterministic tie by product ID. Not necessarily exact.",
+  "interventions": {
+    "natural": "unchanged",
+    "in_stock": "target stock=1",
+    "partner_low_cost": "stock=0; partner=1; 2% premium; 2 days",
+    "partner_high_cost": "stock=0; partner=1; 35% premium; 7 days",
+    "no_partner": "stock=0; partner=0"
+  },
+  "note": "Synthetic prices and stock, incomplete relevance labels. No tuning on test; explicit hard constraints are unit tested, not included in ESCI specific queries.",
+  "catalog_sha256": "858779e6eddc23c841841eab0474ea8d035542b881cf8dbf730173a2d02b55c0",
+  "labels_sha256": "f901067a800fede2bbc59fb5575983a11f31edff832c15c193f403cf4e1a91c8",
+  "python": "3.14.4",
+  "numpy": "2.5.4",
+  "pandas": "3.1.0",
+  "scikit_learn": "1.9.1"
+}
