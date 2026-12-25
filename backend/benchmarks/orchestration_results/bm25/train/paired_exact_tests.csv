@@ -1,0 +1,6 @@
+condition,queries,improved,worsened,hit_rate_difference,p_value,holm_p_value
+in_stock,100,3,4,-0.010000,1.000000,1.000000
+natural,100,3,4,-0.010000,1.000000,1.000000
+no_partner,100,4,4,0.000000,1.000000,1.000000
+partner_high_cost,100,2,4,-0.020000,0.687500,1.000000
+partner_low_cost,100,2,5,-0.030000,0.453125,1.000000

@@ -1,0 +1,109 @@
+Phase 3: stockout routing policy comparison
+=========================================
+The deployed SearchEngine defaults to the legacy policy. The new research policy
+is opt-in with SearchEngine(..., orchestration_policy="adaptive"); no API,
+questionnaire, catalog, or experimental treatment has been silently changed.
+
+The route selector does not receive target-product IDs or ESCI judgments.
+It uses positive retrieval scores, soft general-search attribute matching,
+route-specific hard budget limits, and the available partner delivery limit.
+Internal delivery times are absent; no unobserved internal ETA is invented.
+A product in internal stock is offered internally; an out-of-stock product may
+be offered through its simulated partner if the quote is feasible. Candidates
+below 30% of the highest relevance are excluded. Ties resolve by product ID.
+
+The proposed policy checks whether the top-ranked product can be supplied
+internally. If not, it compares feasible internal and partner routes:
+  utility = normalized relevance - w_price * price penalty
+            - w_delay * delivery penalty - 0.02 * partner indicator
+Price penalty = max(0, final price / top product list price - 1), capped at 1.
+Delivery penalty = partner delivery days / 7, capped at 1; 0 for internal.
+The weights are 0.08/0.04 for specific search and 0.12/0.08 for general search
+(price/delay, respectively). These are heuristic preference weights, not learned
+coefficients, actual profit or estimates of customer behavior. They were set
+before the first development evaluation. MMR uses the existing mode-specific
+relevance/redundancy and brand settings, on up to 80 utility-ranked candidates.
+Following the first development run, a specific-search safeguard was added:
+if k > 1, include a feasible partner offer for the predicted top product even
+if a cheaper/faster alternative ranks above it. The safeguard does not override
+the utility winner, and never overrides a hard constraint. The test split was
+not examined before this revision. No claim is made that the top prediction
+is the customer's true intended product or an ESCI exact match.
+
+Comparison policies:
+  internal_only: relevance + MMR over available internal products
+  legacy: unchanged previously deployed orchestration algorithm
+  exact_first: offer the predicted top product via partner first if feasible,
+               then internal alternatives; otherwise internal only
+  federated: all feasible routes ranked by relevance + MMR
+  adaptive: utility, conditional orchestration and the specific-search safeguard
+Ablations individually remove price penalty, delay penalty, gate, all penalties,
+or the preferred-product safeguard. Hard constraints remain in all variants.
+
+The benchmark uses the expanded US ESCI data from Phase 2, preserving the
+original splits and query eligibility rules. A 100-query development subset
+(25 per category, fixed seed 20261225) was used to inspect behavior. The final
+test uses all 222 eligible test queries. As in Phase 2, 42 test queries overlap
+the earlier small-catalog benchmark. The target of each counterfactual is the
+highest-scoring catalog product, not chosen using ESCI labels. We separately
+report the subset where it happens to have an E label. Each query is tested
+under five paired inventory conditions: unchanged inventory; target in stock;
+target unavailable internally with 2% partner premium and 2-day delivery;
+target unavailable internally with 35% partner premium and 7-day delivery;
+target unavailable from either source. All other inventory states are preserved.
+These controlled interventions are not observed commercial stockout rates.
+
+Metrics include exact and acceptable (E or S) hit@5, exact MRR, judged coverage,
+predicted target recovery, first result source and relative price, partner
+delivery days conditional on a partner first result, results returned and
+routing latency excluding the shared retrieval score computation. Price
+differences are paired only where both policies returned a result. No-result
+rates are reported separately. Paired query-level bootstrap intervals are
+pointwise and exploratory; McNemar exact tests (with Holm correction across
+five conditions) compare adaptive vs legacy exact Hit@5 on test.
+Incomplete ESCI judgments may underestimate relevant results. This is a
+simulated fulfillment experiment, not a measurement of actual transactions,
+profit, delivery performance, or purchase intention. The residual catalog
+classification errors in the Phase 2 audit remain a limitation.
+
+Reproduction from backend/ (expanded dataset must be prepared):
+  python -m unittest discover -s tests -p 'test_orchestration.py'
+  python benchmarks/benchmark_orchestration.py --data-dir data/expanded --output-dir data/expanded/orchestration --split train --development-per-category 25 --model bm25
+  python benchmarks/benchmark_orchestration.py --data-dir data/expanded --output-dir data/expanded/orchestration --split test --model bm25
+  python benchmarks/analyze_orchestration.py data/expanded/orchestration/bm25/test
+
+The same benchmark supports --model hybrid_minilm for the cached pretrained
+retrieval model. Run that independently before deciding the final survey
+configuration. The benchmark code does not require MiniLM for BM25 runs.
+
+General-search integration check (original eight study scenarios; not held-out
+ESCI data): the reference query is used without supplying target attributes to
+the engine. In addition to original and two-day deadline queries, force the
+predicted preferred product out of internal stock and offer it through a partner
+at a budget-feasible quote for one or seven days. Compare optimized internal,
+legacy and adaptive search; check budget and partner deadline violations.
+  python benchmarks/benchmark_general_routes.py --output-dir data/expanded/orchestration/general
+
+Sensitivity analysis excluding the 42 overlapping Phase 1 test query IDs:
+  python benchmarks/analyze_orchestration.py data/expanded/orchestration/bm25/test --exclude-query-ids data/expanded/phase1_test_query_ids.csv
+
+Observed BM25 results (test, 222 queries):
+  Natural inventory: legacy exact Hit@5 42.34%; adaptive 38.29%.
+  Low/high partner premium: legacy 43.24%; adaptive 39.64%.
+  Predicted target returned in 100% of both feasible controlled partner
+  conditions by adaptive and legacy; 48 targets had known E labels.
+  In the high-cost condition, first results came from partners in 18.47%
+  of adaptive lists vs 100% of legacy lists. Mean top-result price relative
+  to the predicted target list price was -19.98% vs +35.00%.
+  These are simulated displayed prices, not purchases or financial outcomes.
+  No adaptive-versus-legacy exact Hit@5 comparison reached p<0.05 after the
+  Holm correction; this does not establish equivalence or non-inferiority.
+  Lower exact Hit@5 and acceptable Hit@5 are a trade-off, not an improvement
+  over legacy accuracy. The partner preservation ablation documents why the
+  development safeguard was retained; the preliminary run is saved separately.
+  General scenario checks returned the affordable, within-deadline preferred
+  partner product in 8/8 cases, rejected the late offer in 8/8, and produced
+  zero budget or partner deadline violations. These are controlled examples.
+  MiniLM weights were unavailable in the benchmark environment; no Phase 3
+  neural retrieval results are claimed. Use the cached model on the local
+  machine for the remaining comparison before changing the survey policy.

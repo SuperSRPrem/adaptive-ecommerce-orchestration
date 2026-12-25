@@ -1,0 +1,13 @@
+condition,policy,cases,full_match_rate,mean_best_match,budget_violations,partner_deadline_violations,partner_results,target_partner_returned
+original,adaptive,8,1.0,1.0,0,0,0,0
+original,legacy,8,1.0,1.0,0,0,0,0
+original,optimized_internal,8,1.0,1.0,0,0,0,0
+partner_exceeds_limit,adaptive,8,0.25,0.772925,0,0,1,0
+partner_exceeds_limit,legacy,8,0.25,0.772925,0,0,3,0
+partner_exceeds_limit,optimized_internal,8,0.25,0.772925,0,0,0,0
+partner_within_limit,adaptive,8,1.0,1.0,0,0,8,8
+partner_within_limit,legacy,8,1.0,1.0,0,0,8,8
+partner_within_limit,optimized_internal,8,0.25,0.772925,0,0,0,0
+two_day_limit,adaptive,8,1.0,1.0,0,0,0,0
+two_day_limit,legacy,8,1.0,1.0,0,0,0,0
+two_day_limit,optimized_internal,8,1.0,1.0,0,0,0,0

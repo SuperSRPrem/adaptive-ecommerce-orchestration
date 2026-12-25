@@ -8,8 +8,10 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 if __package__:
     from .retrieval import MINILM_MODEL, RETRIEVAL_MODELS, RetrievalIndex
+    from .orchestration import POLICIES, prepare_routes, select_routes
 else:
     from retrieval import MINILM_MODEL, RETRIEVAL_MODELS, RetrievalIndex
+    from orchestration import POLICIES, prepare_routes, select_routes
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_PATH = os.path.join(BASE_DIR, "data", "products.csv")
@@ -18,7 +20,10 @@ DEFAULT_DATA_PATH = os.path.join(BASE_DIR, "data", "products.csv")
 class SearchEngine:
 
     def __init__(self, path=None, retrieval_model="tfidf", *,
-                 embedding_model=MINILM_MODEL, local_files_only=True):
+                 embedding_model=MINILM_MODEL, local_files_only=True, orchestration_policy="legacy"):
+        if orchestration_policy not in ("legacy", *POLICIES):
+            raise ValueError("Unknown orchestration policy.")
+        self.orchestration_policy = orchestration_policy
         if path is None:
             path = DEFAULT_DATA_PATH
         elif not os.path.isabs(path):
@@ -831,6 +836,11 @@ class SearchEngine:
         constraints=None,
         search_type="specific"
     ):
+
+        if self.orchestration_policy != "legacy":
+            routes = prepare_routes(self, self._semantic_relevance(query), category,
+                                    constraints, search_type)
+            return select_routes(self, routes, self.orchestration_policy, k)
 
         scores = self._optimized_relevance(query, constraints)
         candidates = self.products.copy()
