@@ -40,11 +40,12 @@ export function getApiBaseUrl() {
 }
 
 export class ApiConnectionError extends Error {
-  constructor(message, status = null, endpoint = '') {
+  constructor(message, status = null, endpoint = '', kind = 'http') {
     super(message);
     this.name = 'ApiConnectionError';
     this.status = status;
     this.endpoint = endpoint;
+    this.kind = kind;
   }
 }
 
@@ -65,112 +66,103 @@ async function requestJson(endpoint, options = {}) {
       ? setTimeout(() => controller.abort(), timeoutMs)
       : null;
 
-  let response;
   try {
-    response = await fetch(url, {
+    const response = await fetch(url, {
       headers: {
-        'Content-Type': 'application/json',
+        ...(fetchOptions.body != null ? { 'Content-Type': 'application/json' } : {}),
         ...(customHeaders || {}),
       },
       ...(controller ? { signal: controller.signal } : {}),
       ...fetchOptions,
     });
-  } catch (networkErr) {
-    const isLocal =
-      baseUrl.includes('localhost') || baseUrl.includes('127.0.0.1');
-    const isTimeout = networkErr && networkErr.name === 'AbortError';
-    const reason = isTimeout
-      ? `Request to ${baseUrl}${cleanEndpoint} timed out after ${Math.round(timeoutMs / 1000)}s.`
-      : `Unable to reach FastAPI backend at ${baseUrl}.`;
-    const guidance = isLocal
-      ? 'Ensure "python -m uvicorn api:app --reload --port 8000" is running locally.'
-      : 'The Render backend service may be waking up from a cold start — please wait a few seconds and retry.';
+
+    if (!response.ok) {
+      let detail = response.statusText;
+      try {
+        const errBody = await response.json();
+        if (errBody && errBody.detail) {
+          detail =
+            typeof errBody.detail === 'string'
+              ? errBody.detail
+              : JSON.stringify(errBody.detail);
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') throw err;
+      }
+      throw new ApiConnectionError(
+        detail || `Request failed with HTTP ${response.status}`,
+        response.status,
+        cleanEndpoint
+      );
+    }
+
+    try {
+      return await response.json();
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      throw new ApiConnectionError(
+        'The service returned an invalid response.', response.status, cleanEndpoint, 'invalid'
+      );
+    }
+  } catch (err) {
+    if (err instanceof ApiConnectionError) throw err;
+    const isTimeout = err?.name === 'AbortError';
     throw new ApiConnectionError(
-      `${reason} ${guidance}`,
+      isTimeout
+        ? `The service did not respond within ${Math.round(timeoutMs / 1000)} seconds. Please try again.`
+        : 'Unable to connect to the service. Check your internet connection and try again.',
       null,
-      cleanEndpoint
+      cleanEndpoint,
+      isTimeout ? 'timeout' : 'network'
     );
   } finally {
-    if (timeoutId) clearTimeout(timeoutId);
+    if (timeoutId !== null) clearTimeout(timeoutId);
   }
-
-  if (!response.ok) {
-    let detail = response.statusText;
-    try {
-      const errBody = await response.json();
-      if (errBody && errBody.detail) {
-        detail =
-          typeof errBody.detail === 'string'
-            ? errBody.detail
-            : JSON.stringify(errBody.detail);
-      }
-    } catch {
-      // ignore non-json error body
-    }
-    throw new ApiConnectionError(
-      detail || `Request failed with HTTP ${response.status}`,
-      response.status,
-      cleanEndpoint
-    );
-  }
-
-  return response.json();
 }
 
-/**
- * 1. Health Check — GET /health
- * Performs a single automatic retry if the initial check fails or times out
- * to handle Render free-tier cold-start spin-up cleanly without infinite polling.
- */
-export async function checkBackendHealth({ retryOnColdStart = true } = {}) {
+/** GET /health — retry transient failures only, never replay a POST. */
+export async function checkBackendHealth({ retryOnColdStart = true, onRetry } = {}) {
   const baseUrl = getApiBaseUrl();
+  const timeouts = retryOnColdStart ? [25000, 35000, 25000] : [25000];
 
-  const attemptHealth = async (timeoutMs) => {
-    const start = performance.now();
-    const data = await requestJson('/health', {
-      method: 'GET',
-      timeoutMs,
-    });
-    const latencyMs = Math.max(1, Math.round(performance.now() - start));
-    const isOk = Boolean(
-      data && (data.status === 'ok' || typeof data.products === 'number')
-    );
-    return {
-      connected: isOk,
-      status: data?.status || (isOk ? 'ok' : 'unknown'),
-      products: Number(data?.products) || 0,
-      latencyMs,
-      baseUrl,
-      error: null,
-    };
-  };
-
-  try {
-    return await attemptHealth(25000);
-  } catch (firstErr) {
-    if (retryOnColdStart) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      try {
-        return await attemptHealth(35000);
-      } catch (retryErr) {
-        return {
-          connected: false,
-          status: 'disconnected',
-          products: 0,
-          latencyMs: null,
-          baseUrl,
-          error: retryErr.message || 'Backend unreachable',
-        };
+  for (let i = 0; i < timeouts.length; i++) {
+    try {
+      const start = performance.now();
+      const data = await requestJson('/health', {
+        method: 'GET',
+        cache: 'no-store',
+        timeoutMs: timeouts[i],
+      });
+      if (data?.status !== 'ok' || !Number.isInteger(data.products) || data.products < 0) {
+        throw new ApiConnectionError('Unexpected health response.', null, '/health', 'invalid');
       }
+      return {
+        connected: true,
+        status: 'ok',
+        products: data.products,
+        latencyMs: Math.max(1, Math.round(performance.now() - start)),
+        baseUrl,
+        error: null,
+        failureKind: null,
+      };
+    } catch (err) {
+      const retryable = ['timeout', 'network', 'invalid'].includes(err.kind)
+        || [408, 429, 500, 502, 503, 504].includes(err.status);
+      if (retryable && i + 1 < timeouts.length) {
+        onRetry?.({ attempt: i + 2, maxAttempts: timeouts.length });
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        continue;
+      }
+      return {
+        connected: false,
+        status: 'disconnected',
+        products: 0,
+        latencyMs: null,
+        baseUrl,
+        error: err.message || 'Backend unreachable',
+        failureKind: err.kind || 'unknown',
+      };
     }
-    return {
-      connected: false,
-      status: 'disconnected',
-      products: 0,
-      latencyMs: null,
-      baseUrl,
-      error: firstErr.message || 'Backend unreachable',
-    };
   }
 }
 

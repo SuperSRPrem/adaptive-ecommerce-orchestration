@@ -30,40 +30,42 @@ export default function AppShell({ children }) {
     <div className="min-h-screen flex flex-col bg-slate-50 font-body-md text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
       <Header onOpenModal={(modalType) => setActiveModal(modalType)} />
 
-      {/* Disconnected Backend Warning Banner if offline */}
-      {!backendHealth.checking && !backendHealth.connected && (
-        <div className="fixed top-16 left-0 right-0 z-40 bg-red-600 text-white px-4 py-2 text-center text-sm font-medium flex flex-wrap items-center justify-center gap-2 shadow-sm">
-          <AlertTriangle size={16} />
-          <span>
-            FastAPI Backend is currently unreachable at{' '}
-            <code className="bg-red-700/80 px-1.5 py-0.5 rounded text-xs font-mono">
-              {activeBaseUrl}
-            </code>
-            .{' '}
-            {isLocalBackend ? (
-              <>
-                Run{' '}
-                <code className="bg-red-700/80 px-1.5 py-0.5 rounded text-xs font-mono">
-                  python -m uvicorn api:app --port 8000
-                </code>{' '}
-                to enable live search and experiment logging.
-              </>
-            ) : (
-              'The deployed Render service may be waking up from a cold start — please wait a moment and retry.'
-            )}
-          </span>
-          <button
-            type="button"
-            onClick={refreshHealth}
-            className="ml-1 px-2.5 py-0.5 rounded bg-white/20 hover:bg-white/30 text-white text-xs font-mono font-semibold transition-colors"
-          >
-            Retry Connection
-          </button>
-        </div>
-      )}
-
-      {/* Main Page Body */}
+      {/* Connection status is inline so it never covers the page controls. */}
       <main className="w-full pt-24 lg:pt-20 flex-1 flex flex-col">
+        {!backendHealth.connected && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`mx-4 sm:mx-8 mt-2 mb-2 rounded-lg px-4 py-3 text-sm flex flex-wrap items-center justify-center gap-2 border ${backendHealth.checking
+              ? 'bg-blue-50 text-blue-900 border-blue-200'
+              : 'bg-amber-50 text-amber-900 border-amber-200'}`}
+          >
+            {backendHealth.checking ? (
+              <Info size={16} className="shrink-0" />
+            ) : (
+              <AlertTriangle size={16} className="shrink-0" />
+            )}
+            <span>
+              {backendHealth.checking
+                ? backendHealth.status === 'retrying'
+                  ? 'The service is taking a little longer to respond. We are retrying automatically.'
+                  : 'Connecting to the search service. Please wait a moment.'
+                : 'We could not connect to the search service. Check your connection and try again.'}
+              {!backendHealth.checking && !isExperimentRoute && isLocalBackend && (
+                <> Start the local backend using <code>python -m uvicorn api:app --port 8000</code>.</>
+              )}
+            </span>
+            {!backendHealth.checking && (
+              <button
+                type="button"
+                onClick={refreshHealth}
+                className="px-3 py-1 rounded-md border border-amber-300 bg-white hover:bg-amber-100 font-semibold"
+              >
+                Try again
+              </button>
+            )}
+          </div>
+        )}
         {children}
       </main>
 
@@ -111,10 +113,12 @@ export default function AppShell({ children }) {
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3 font-mono-data text-[11px] text-slate-500">
               <span className="flex items-center gap-1" title={activeBaseUrl}>
-                <span className={`w-2 h-2 rounded-full ${backendHealth.connected ? 'bg-emerald-500' : 'bg-red-500'}`} />
-                {backendHealth.connected
+                <span className={`w-2 h-2 rounded-full ${backendHealth.checking ? 'bg-blue-500' : backendHealth.connected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                {backendHealth.checking
+                  ? 'Connecting to API'
+                  : backendHealth.connected
                   ? `FastAPI Online (${backendHealth.products} SKUs)`
-                  : 'Backend Offline'}
+                  : 'Backend unavailable'}
               </span>
               <span>·</span>
               <span>173 ESCI Ground-Truth Queries</span>

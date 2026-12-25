@@ -135,17 +135,20 @@ export default function Header({ onOpenModal }) {
             <button
               type="button"
               onClick={refreshHealth}
+              disabled={backendHealth.checking}
               title={
-                backendHealth.connected
+                backendHealth.checking
+                  ? 'Connecting to search service'
+                  : backendHealth.connected
                   ? `Connected to ${backendHealth.baseUrl} (${backendHealth.products} products, ${backendHealth.latencyMs}ms)`
-                  : `Backend disconnected (${backendHealth.baseUrl}). Click to retry.`
+                  : `Backend unavailable (${backendHealth.baseUrl}). Click to retry.`
               }
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono-data text-[11px] font-semibold border transition-all ${
                 backendHealth.checking
                   ? 'bg-slate-100 text-slate-600 border-slate-200'
                   : backendHealth.connected
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100/70'
-                  : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100/70'
+                  : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100/70'
               }`}
             >
               {backendHealth.checking ? (
@@ -153,17 +156,17 @@ export default function Header({ onOpenModal }) {
               ) : backendHealth.connected ? (
                 <CheckCircle2 size={12} className="text-emerald-600" />
               ) : (
-                <AlertTriangle size={12} className="text-red-600" />
+                <AlertTriangle size={12} className="text-amber-600" />
               )}
               <span className="hidden sm:inline">
                 {backendHealth.checking
-                  ? 'Checking API...'
+                  ? backendHealth.status === 'retrying' ? 'Reconnecting…' : 'Connecting…'
                   : backendHealth.connected
                   ? `API Online · ${backendHealth.products.toLocaleString()} SKUs`
-                  : 'API Offline · Retry'}
+                  : 'API unavailable · Retry'}
               </span>
               <span className="sm:hidden">
-                {backendHealth.connected ? 'API OK' : 'Offline'}
+                {backendHealth.checking ? 'Connecting…' : backendHealth.connected ? 'API OK' : 'Retry'}
               </span>
             </button>
           )}

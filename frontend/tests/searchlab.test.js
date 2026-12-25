@@ -623,3 +623,86 @@ test('Initial specific assignment uses the current backend scenario pool upon co
   assert.equal(consented.userQuery, '');
   assert.equal(createInitialSessionState({ taskType: 'general' }).hiddenTargetProductId, null);
 });
+
+test('Health uses an uncached GET without a JSON header; POST still sends JSON', async (t) => {
+  const { upsertExperimentSession } = await import('../src/services/api.js');
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push({ url, options });
+    return new Response(JSON.stringify({ status: 'ok', products: 1145 }));
+  });
+  const result = await checkBackendHealth();
+  assert.equal(result.connected, true);
+  assert.equal(result.products, 1145);
+  assert.equal(requests[0].options.method, 'GET');
+  assert.equal(requests[0].options.cache, 'no-store');
+  assert.equal(requests[0].options.headers['Content-Type'], undefined);
+  await upsertExperimentSession({ session_id: 'test-only' });
+  assert.equal(requests[1].options.method, 'POST');
+  assert.equal(requests[1].options.headers['Content-Type'], 'application/json');
+  assert.equal(JSON.parse(requests[1].options.body).session_id, 'test-only');
+});
+
+test('Transient HTTP failure retries and recovers; healthy responses do not retry', async (t) => {
+  let attempts = 0;
+  const retries = [];
+  t.mock.method(globalThis, 'fetch', async () => {
+    attempts += 1;
+    return attempts === 1
+      ? new Response('Starting', { status: 503 })
+      : new Response(JSON.stringify({ status: 'ok', products: 1145 }));
+  });
+  const result = await checkBackendHealth({ onRetry: (info) => retries.push(info) });
+  assert.equal(result.connected, true);
+  assert.equal(attempts, 2);
+  assert.deepEqual(retries, [{ attempt: 2, maxAttempts: 3 }]);
+});
+
+test('Permanent HTTP failure is not retried and malformed health responses cannot report online', async (t) => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () =>
+    new Response('Not found', { status: 404 })
+  );
+  const result = await checkBackendHealth();
+  assert.equal(result.connected, false);
+  assert.equal(result.failureKind, 'http');
+  assert.equal(fetchMock.mock.callCount(), 1);
+  fetchMock.mock.mockImplementation(async () =>
+    new Response(JSON.stringify({ status: 'error', products: 1145 }))
+  );
+  const invalid = await checkBackendHealth({ retryOnColdStart: false });
+  assert.equal(invalid.connected, false);
+  assert.equal(invalid.failureKind, 'invalid');
+});
+
+test('Network failures stop after three attempts and retain the configured API URL', async (t) => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError('Failed to fetch');
+  });
+  const retries = [];
+  const result = await checkBackendHealth({ onRetry: (info) => retries.push(info.attempt) });
+  assert.equal(result.connected, false);
+  assert.equal(result.failureKind, 'network');
+  assert.equal(result.baseUrl, getApiBaseUrl());
+  assert.deepEqual(retries, [2, 3]);
+  assert.equal(fetchMock.mock.callCount(), 3);
+});
+
+test('Health timeout covers the response body rather than only the response headers', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let bodyStarted;
+  const started = new Promise((resolve) => { bodyStarted = resolve; });
+  t.mock.method(globalThis, 'fetch', async (_url, { signal }) => ({
+    ok: true,
+    status: 200,
+    json: () => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+      bodyStarted();
+    }),
+  }));
+  const resultPromise = checkBackendHealth({ retryOnColdStart: false });
+  await started;
+  t.mock.timers.tick(25000);
+  const result = await resultPromise;
+  assert.equal(result.connected, false);
+  assert.equal(result.failureKind, 'timeout');
+});

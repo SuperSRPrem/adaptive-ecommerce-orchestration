@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useState,
   useCallback,
+  useRef,
 } from 'react';
 import { normalizeCategoryId, getCategoryById } from '../data/categories.js';
 import {
@@ -693,50 +694,64 @@ export function ExperimentSessionProvider({ children }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const refreshHealth = useCallback(async () => {
-    setBackendHealth((prev) => ({
-      ...prev,
-      baseUrl: getApiBaseUrl(),
-      checking: true,
-    }));
-    const res = await checkBackendHealth();
-    setBackendHealth({
-      ...res,
-      baseUrl: res.baseUrl || getApiBaseUrl(),
-      checking: false,
-    });
-    return res;
-  }, []);
+  const healthRequest = useRef(null);
+  const scenariosRequest = useRef(null);
+  const scenariosReady = useRef(false);
 
-  const reloadScenarios = useCallback(async () => {
+  const reloadScenarios = useCallback(() => {
+    if (scenariosRequest.current) return scenariosRequest.current;
     setScenariosLoading(true);
     setScenariosError(null);
-    try {
-      const data = await fetchScenarios();
-      setScenarios(data);
-      return data;
-    } catch (err) {
-      setScenariosError(err.message || 'Failed to load scenarios from /scenarios.');
-      return null;
-    } finally {
-      setScenariosLoading(false);
-    }
+    const request = fetchScenarios()
+      .then((data) => {
+        scenariosReady.current = true;
+        setScenarios(data);
+        return data;
+      })
+      .catch((err) => {
+        scenariosReady.current = false;
+        setScenariosError(err.message || 'Failed to load scenarios from /scenarios.');
+        return null;
+      })
+      .finally(() => {
+        scenariosRequest.current = null;
+        setScenariosLoading(false);
+      });
+    scenariosRequest.current = request;
+    return request;
   }, []);
 
-  // Initial health check & scenario loading on mount
-  useEffect(() => {
-    let active = true;
-    Promise.all([refreshHealth(), reloadScenarios()]).then(
-      ([healthRes, scenariosData]) => {
-        if (active && healthRes?.connected && !scenariosData) {
-          reloadScenarios();
-        }
+  const refreshHealth = useCallback(() => {
+    if (healthRequest.current) return healthRequest.current;
+    setBackendHealth((prev) => ({
+      ...prev,
+      connected: false,
+      status: 'checking',
+      baseUrl: getApiBaseUrl(),
+      checking: true,
+      error: null,
+    }));
+    const request = checkBackendHealth({
+      onRetry: () => setBackendHealth((prev) => ({ ...prev, status: 'retrying' })),
+    }).then((res) => {
+      setBackendHealth({ ...res, checking: false });
+      if (res.connected && !scenariosReady.current) {
+        reloadScenarios();
+      } else if (!res.connected) {
+        setScenariosLoading(false);
       }
-    );
-    return () => {
-      active = false;
-    };
-  }, [refreshHealth, reloadScenarios]);
+      return res;
+    }).finally(() => {
+      healthRequest.current = null;
+    });
+    healthRequest.current = request;
+    return request;
+  }, [reloadScenarios]);
+
+  // Check connectivity before loading the scenario catalog.
+  useEffect(() => {
+    refreshHealth();
+  }, [refreshHealth]);
 
   // Ensure a specific-task session has a fixed specific scenario selected from the specific pool
   useEffect(() => {
