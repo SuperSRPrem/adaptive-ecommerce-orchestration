@@ -45,8 +45,8 @@ python benchmarks/calibrate_orchestration.py --data-dir data/expanded --output-d
 python benchmarks/calibrate_orchestration.py --data-dir data/expanded --output-dir data/expanded/calibration --model hybrid_minilm
 
 The neural retrieval run requires the optional MiniLM dependencies and local model
-weights. The BM25 run is complete; the neural calibration has not been executed
-in this environment. Do not generalize the BM25 decision to neural retrieval.
+weights. Both BM25 and Hybrid MiniLM runs are complete. The latter was executed
+on the researcher's laptop. Do not generalize the BM25 decision to neural retrieval.
 
 For general-search integration checks:
 python benchmarks/benchmark_general_routes.py --calibration-config benchmarks/calibration_results/bm25/frozen_config.json --output-dir data/expanded/general_calibration
@@ -74,8 +74,56 @@ was 36.49% vs 40.09%. High-cost stockout price delta vs original target was -2.6
 for the candidate and +35.00% for legacy (paired difference -37.69 percentage
 points, 95% bootstrap CI [-43.30, -32.39] percentage points).
 No exact Hit@5 paired test was significant after Holm adjustment. This does not
-establish equivalence. The legacy policy remains the recommended policy, and
-the candidate is not promoted. No real conversions, profits, delivery performance
+establish equivalence. For BM25, legacy remains the recommended policy, and
+the BM25 candidate is not promoted. No real conversions, profits, delivery performance
 or customer preferences can be inferred from these simulations.
 
 The saved per-query CSVs are gzip-compressed without changing their contents.
+
+Hybrid MiniLM results
+
+The recorded dataset hashes and development partition match the BM25 run exactly.
+All 16,600 policy-comparison rows are present, with identical query-category-condition
+coverage. Recomputed aggregate and category summaries, grid scores, validation
+gate, paired bootstrap intervals and exact tests agree with the uploaded results
+within CSV rounding tolerance. This checks the recorded run, not an independent
+rerun of neural inference. Software versions are recorded in frozen_config.json.
+
+Three of twelve configurations passed the calibration gate; price .02, delay 0,
+handoff .02 had the lowest mean normalized top-result price delta among them.
+It passed the separately frozen validation gate. Calibration worst Hit@5 delta
+was -1.25 percentage points and worst MRR delta -.008958; on validation these
+were -1.449 percentage points and +.004589. No-result difference was zero.
+The mean stockout normalized price delta vs legacy was -.154939 on calibration
+and -.213208 on validation. These differences are normalized by original target
+price, not percentage savings relative to legacy or actual profit.
+
+Reused test (222 queries per condition):
+Condition            Legacy Hit@5   Calibrated Hit@5   Legacy MRR   Calibrated MRR
+in_stock                  .513514             .518018      .351652         .350375
+natural                   .509009             .504505      .361637         .345871
+no_partner                .450450             .441441      .302928         .299850
+partner_high_cost         .504505             .495495      .348649         .342868
+partner_low_cost          .504505             .500000      .348649         .343393
+
+High-cost stockout: first-ranked item price relative to original internal target
+price was +35.00% legacy vs +15.08% calibrated, paired difference -19.92 percentage
+points (95% bootstrap CI [-27.22, -11.94]). Low-cost paired difference was -7.22
+points (CI [-10.68, -3.89]); no-partner -31.75 points (CI [-48.31, -18.59]).
+Intervals are descriptive, not adjusted for multiple price comparisons. None
+of the paired exact Hit@5 tests was significant after Holm correction. Passing
+the engineering gate does not establish statistical superiority or non-inferiority.
+
+The predicted preferred product was recovered through a partner in 222/222
+high-cost cases and 222/222 low-cost cases, when its availability was forced
+by the simulation (legacy also recovered all). Of these, only 56 per condition
+were ESCI-labeled exact preferred products. Retrieval preference is not an
+external customer target or observed transaction success.
+
+Across BM25 and Hybrid MiniLM: 33,200 query-condition-policy comparisons over
+the same query partitions; these are repeated observations, not independent
+queries. Hybrid MiniLM with calibrated routing is the recommended configuration
+under the engineering screening criteria; BM25 retains legacy routing. The
+reused test evaluation is exploratory, not an independent confirmation. The
+production model, participant questionnaire and study configuration are unchanged.
+Independent human catalog review remains pending.

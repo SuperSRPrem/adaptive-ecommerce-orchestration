@@ -1,0 +1,6 @@
+condition,better,worse,p_value,holm_p_value
+in_stock,4,0,0.125000,0.625000
+natural,4,0,0.125000,0.625000
+no_partner,5,7,0.774414,1.000000
+partner_high_cost,4,1,0.375000,1.000000
+partner_low_cost,4,1,0.375000,1.000000
