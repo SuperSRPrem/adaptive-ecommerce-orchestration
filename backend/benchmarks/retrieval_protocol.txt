@@ -1,0 +1,37 @@
+Retrieval comparison
+====================
+The production API still uses TF-IDF. These experiments compare different
+relevance scores while retaining the original inventory, constraint scoring,
+brand reranking and orchestration logic. LSA fits only catalog text, not
+query-product labels. BM25 uses k1=1.5 and b=0.75, with score x/(x+10).
+LSA uses up to 128 components and random state 42. Hybrid uses a fixed
+50:50 blend of BM25 and LSA. Candidate redundancy is still measured
+using the original TF-IDF vectors in the MMR reranker.
+
+Run from backend/ inside the existing virtual environment:
+
+  python -m unittest discover -s tests -p 'test_retrieval.py'
+  OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python benchmarks/benchmark_retrieval.py --split train
+  OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python benchmarks/benchmark_retrieval.py --split test
+
+The benchmark uses the saved ESCI split labels, excludes cross-split duplicate
+query strings, and includes clean queries with at least one catalogued E label
+in their category. All methods receive the same queries, catalog and simulated
+stock. The benchmark reports known-exact Hit@k, truncated MRR, known-exact
+recall, judged coverage and elapsed search latency. Unjudged products are not
+necessarily irrelevant; results are limited to the known labels. The catalog
+was filtered during an earlier study using the dataset, so the test split is
+not an independently curated external validation dataset. No parameters were
+selected using this test run.
+
+Optional neural model (not part of the hosted requirements):
+  pip install -r requirements-retrieval.txt
+  python benchmarks/benchmark_retrieval.py --split train --models tfidf bm25 minilm hybrid_minilm --allow-model-download --output-dir data/retrieval_minilm
+  python benchmarks/benchmark_retrieval.py --split test --models tfidf bm25 minilm hybrid_minilm --output-dir data/retrieval_minilm
+
+MiniLM uses normalized CPU embeddings from all-MiniLM-L6-v2. The first run
+needs the public model weights and network access; subsequent runs can use the
+cached model. For exact reproduction, record the downloaded model revision.
+MiniLM adapter wiring has a mocked test, but real weights were unavailable
+in the execution environment and no neural benchmark result is reported.
+No production deployment settings or questionnaire changes are included.

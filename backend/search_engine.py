@@ -6,13 +6,19 @@ import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+if __package__:
+    from .retrieval import MINILM_MODEL, RETRIEVAL_MODELS, RetrievalIndex
+else:
+    from retrieval import MINILM_MODEL, RETRIEVAL_MODELS, RetrievalIndex
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_PATH = os.path.join(BASE_DIR, "data", "products.csv")
 
 
 class SearchEngine:
 
-    def __init__(self, path=None):
+    def __init__(self, path=None, retrieval_model="tfidf", *,
+                 embedding_model=MINILM_MODEL, local_files_only=True):
         if path is None:
             path = DEFAULT_DATA_PATH
         elif not os.path.isabs(path):
@@ -50,6 +56,17 @@ class SearchEngine:
         self.matrix = self.vectorizer.fit_transform(
             self.products["product_text"]
         )
+
+        if retrieval_model not in RETRIEVAL_MODELS:
+            raise ValueError(f"Unknown retrieval model: {retrieval_model}")
+        self.retrieval_model = retrieval_model
+        self.retrieval_index = None
+        if retrieval_model != "tfidf":
+            self.retrieval_index = RetrievalIndex(
+                self.products["product_text"], self.matrix, self.vectorizer,
+                retrieval_model, model_name=embedding_model,
+                local_files_only=local_files_only,
+            )
 
         # Known brands from our actual catalog
         brands = (
@@ -497,6 +514,9 @@ class SearchEngine:
     # ==================================================
 
     def _semantic_relevance(self, query):
+
+        if self.retrieval_index is not None:
+            return self.retrieval_index.score(str(query))
 
         q = self.vectorizer.transform([query])
 
@@ -1278,7 +1298,8 @@ class SearchEngine:
                     "baseline_internal_retrieval",
 
                 "explanation": [
-                    "Products ranked using semantic relevance.",
+                    "Products ranked using semantic relevance." if self.retrieval_model == "tfidf"
+                    else f"Products ranked using {self.retrieval_model} retrieval.",
                     "Only internal inventory was searched.",
                     "No adaptive orchestration was used."
                 ]

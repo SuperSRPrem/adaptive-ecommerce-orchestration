@@ -1,0 +1,2 @@
+# Optional research-only sentence embedding dependency (not needed by hosted API).
+sentence-transformers>=3.4,<6

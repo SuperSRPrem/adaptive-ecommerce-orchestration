@@ -1,0 +1,31 @@
+{
+  "split": "train",
+  "k": 5,
+  "models": [
+    "tfidf",
+    "bm25",
+    "lsa",
+    "hybrid"
+  ],
+  "modes": [
+    "baseline",
+    "optimized",
+    "orchestrated"
+  ],
+  "eligible_queries": 144,
+  "excluded_cross_split_query_strings": 0,
+  "initialization_seconds": {
+    "tfidf": 1.3078071760000398,
+    "bm25": 1.6956648390000169,
+    "lsa": 2.142948098999966,
+    "hybrid": 2.4680951670000013
+  },
+  "embedding_model": null,
+  "note": "Incomplete ESCI judgments: unjudged items are not counted as known exact matches; judged_at_k reports coverage. Catalog and simulated inventory fixed; no tuning.",
+  "catalog_sha256": "8e5f3c0ca3953a6719135e7659b7e6a0285f7bb4e97c6f5f763a1ea9c322f4ed",
+  "labels_sha256": "0483f5d50a980bef171ad5cd38d95b57ececfc41b7dff93dd741798d1c1ba92b",
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "pandas": "2.2.3",
+  "scikit_learn": "1.8.0"
+}
