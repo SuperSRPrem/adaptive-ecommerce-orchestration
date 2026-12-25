@@ -10,14 +10,19 @@ BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 from evaluator import Evaluator
 from search_engine import SearchEngine
-from orchestration import prepare_routes
+from orchestration import prepare_routes, RoutingWeights
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output-dir", type=Path, required=True)
+    p.add_argument("--calibration-config", type=Path, help="Frozen calibration JSON; opt-in experimental policy")
     args = p.parse_args()
     engine = SearchEngine()
+    policies = ["optimized_internal", "legacy", "adaptive"]
+    if args.calibration_config:
+        engine.routing_weights = RoutingWeights(**json.loads(args.calibration_config.read_text())["weights"])
+        policies.append("calibrated")
     evaluator = Evaluator(engine)
     scenarios = json.loads((BACKEND / "data" / "scenarios.json").read_text())["general"]
     rows = []
@@ -37,7 +42,7 @@ def main():
                     cap = constraints.get("max_price", engine.products.at[idx, "price"])
                     quote = min(engine.products.at[idx, "price"], cap)
                     engine.products.loc[idx, fields] = [0, 1, quote, 1 if condition == "partner_within_limit" else 7]
-                for policy in ("optimized_internal", "legacy", "adaptive"):
+                for policy in policies:
                     engine.orchestration_policy = "legacy" if policy == "optimized_internal" else policy
                     response = engine.search(query, "optimized" if policy == "optimized_internal" else "orchestrated",
                                              scenario["category"], "general", 5)
@@ -62,8 +67,8 @@ def main():
                 if idx is not None:
                     engine.products.loc[idx, fields] = original
     frame = pd.DataFrame(rows)
-    assert frame.loc[frame.policy.eq("adaptive"), ["budget_violations", "partner_deadline_violations"]].to_numpy().sum() == 0
-    assert not frame.loc[(frame.policy == "adaptive") & (frame.condition == "partner_exceeds_limit"), "target_partner_returned"].any()
+    assert frame.loc[frame.policy.isin(["adaptive", "calibrated"]), ["budget_violations", "partner_deadline_violations"]].to_numpy().sum() == 0
+    assert not frame.loc[frame.policy.isin(["adaptive", "calibrated"]) & (frame.condition == "partner_exceeds_limit"), "target_partner_returned"].any()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     frame.to_csv(args.output_dir / "general_scenarios.csv", index=False)
     summary = frame.groupby(["condition", "policy"]).agg(

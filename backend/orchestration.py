@@ -1,5 +1,6 @@
 """Inventory-aware route selection; relevance judgments never enter this module."""
 from dataclasses import dataclass
+import math
 
 import numpy as np
 import pandas as pd
@@ -11,6 +12,19 @@ POLICIES = (
     "adaptive_no_penalties", "adaptive_no_preserve",
 )
 CANDIDATE_LIMIT = 80
+
+
+@dataclass(frozen=True)
+class RoutingWeights:
+    """Explicit research configuration; never silently defaults to tuned weights."""
+    price: float
+    delay: float
+    handoff: float = 0.02
+
+    def __post_init__(self):
+        if any(not math.isfinite(v) or v < 0 or v > 1 for v in
+               (self.price, self.delay, self.handoff)):
+            raise ValueError("Routing weights must be finite and between zero and one.")
 
 
 @dataclass(frozen=True)
@@ -106,8 +120,10 @@ def _rerank(engine, candidates, k, search_type):
     return pool.iloc[selected].copy()
 
 
-def select_routes(engine, prepared, policy="adaptive", k=5):
-    if policy not in POLICIES:
+def select_routes(engine, prepared, policy="adaptive", k=5, calibration=None):
+    if policy == "calibrated" and not isinstance(calibration, RoutingWeights):
+        raise ValueError("Calibrated routing requires explicit RoutingWeights.")
+    if policy not in (*POLICIES, "calibrated"):
         raise ValueError(f"Unknown routing policy: {policy}")
     if k < 1:
         raise ValueError("k must be positive.")
@@ -119,6 +135,12 @@ def select_routes(engine, prepared, policy="adaptive", k=5):
     if len(routes):
         routes["utility"] = routes.normalized_relevance
         # Prespecified weights; not probabilities, profit, or learned preferences.
+        if policy == "calibrated" and triggered:
+            # General-search weights have not been fitted on specific ESCI queries.
+            weights = calibration if prepared.search_type == "specific" else RoutingWeights(0.12, 0.08)
+            routes["utility"] -= (weights.price * routes.price_penalty
+                                  + weights.delay * routes.delay_penalty
+                                  + weights.handoff * routes.handoff_penalty)
         if policy.startswith("adaptive"):
             price_weight, delay_weight = ((0.12, 0.08) if prepared.search_type == "general"
                                           else (0.08, 0.04))
@@ -133,7 +155,7 @@ def select_routes(engine, prepared, policy="adaptive", k=5):
                                   + delay_weight * routes.delay_penalty
                                   + handoff_weight * routes.handoff_penalty)
         if policy == "internal_only" or (policy in ("exact_first", "adaptive", "adaptive_no_price",
-                "adaptive_no_delay", "adaptive_no_penalties", "adaptive_no_preserve") and not triggered):
+                "adaptive_no_delay", "adaptive_no_penalties", "adaptive_no_preserve", "calibrated") and not triggered):
             routes = routes[routes.source.eq("internal")]
         if policy == "exact_first":
             exact = routes[(routes.product_id.astype(str) == target_id) & routes.source.eq("partner")]
@@ -145,7 +167,7 @@ def select_routes(engine, prepared, policy="adaptive", k=5):
             # A feasible preferred product remains an option for specific searches,
             # even when a cheaper/faster alternative wins the utility ranking.
             # At k=1 there is no separate slot; never override the utility winner.
-            if (policy.startswith("adaptive") and policy != "adaptive_no_preserve"
+            if ((policy.startswith("adaptive") or policy == "calibrated") and policy != "adaptive_no_preserve"
                     and prepared.search_type == "specific" and k > 1):
                 preferred = routes[(routes.product_id.astype(str) == target_id)
                                    & routes.source.eq("partner")]

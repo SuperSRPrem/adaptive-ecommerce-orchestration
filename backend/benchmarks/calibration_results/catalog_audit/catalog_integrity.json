@@ -1,0 +1,26 @@
+{
+  "candidate_products": 12642,
+  "accepted_products": 8944,
+  "excluded_products": 3698,
+  "label_pairs": 13467,
+  "catalog_category_counts": {
+    "watch": 4231,
+    "laptop": 2507,
+    "phone": 1555,
+    "refrigerator": 651
+  },
+  "checks": {
+    "unique_product_ids": true,
+    "catalog_subset_of_candidate_export": true,
+    "all_label_products_in_catalog": true,
+    "category_joins_consistent": true,
+    "no_duplicate_query_product_pairs": true,
+    "valid_stock_flags": true,
+    "valid_positive_prices": true,
+    "valid_delivery_days": true,
+    "original_train_test_partition_preserved": true,
+    "no_cross_split_query_strings": true,
+    "us_locale": true
+  },
+  "limitation": "Structural checks do not establish semantic product category correctness. Blinded human review pending."
+}

@@ -1,0 +1,81 @@
+Phase 4: calibration and validation
+
+Dataset: frozen expanded US ESCI catalog, 8,944 products and 13,467 labeled pairs.
+Real product metadata and relevance judgments; operational inventory and prices
+are simulated. The live demo catalog, default retrieval and legacy policy are
+unchanged.
+
+The experimental calibrated routing policy applies price/delivery/handoff penalties
+only when recovery is triggered, filters infeasible routes, and preserves a feasible
+preferred partner item in specific searches with k > 1. General searches use fixed
+weights (price 0.12, delay 0.08), not weights learned on specific ESCI queries.
+
+Selection protocol:
+- Use ESCI train queries only. Exclude known Phase 3 development IDs and earlier
+  catalog query IDs and normalized texts from validation. Choose validation first;
+  choose calibration from distinct query IDs and normalized texts. Seed 20261226.
+- Calibration: 160 queries (40 per category). Validation: 138 (40 each for laptops,
+  phones and watches, 18 refrigerators). Five inventory conditions per query.
+- Price weights 0, .02, .04, .08; delay weights 0, .02, .04; fixed handoff .02.
+  Compare 12 combinations with adaptive and legacy policies. Each condition must
+  lose at most .02 exact Hit@5 and .02 MRR relative to legacy, add at most .01
+  empty-result rate, retain every feasible preferred target in both partner stockout
+  conditions, and have nonpositive paired relative top-result price delta both in
+  high-cost stockouts and averaged equally over the three stockout conditions.
+  The price measure is the difference in displayed top-result price divided by the
+  original preferred product's internal price, averaged over finite paired results.
+  These are engineering screening thresholds, not statistical non-inferiority tests.
+- Select the lowest mean stockout price delta among passing candidates. If none
+  passes, freeze the least-violating candidate for exploratory analysis only; retain
+  legacy. Do not retune using validation outcomes. Apply the same gate to validation.
+- Audit the 222 previously evaluated ESCI test queries only after the freeze. This
+  is a reused test set, not a fresh independent external holdout.
+- Paired bootstrap (2,000 resamples) uses query as the resampling unit within each
+  condition. Exact paired binary tests are Holm-adjusted across five conditions
+  within each stage. Calibration/validation/test intervals are descriptive given
+  model selection; not evidence of statistical non-inferiority. Low judgment coverage
+  means an unjudged result is not necessarily irrelevant. Preferred target refers
+  to the retrieval model's top candidate, not necessarily an ESCI exact match.
+- Routing time excludes initial retrieval and includes shared cached preparation;
+  equivalent non-trigger grid executions reuse timing. Measurements are approximate
+  and are not independent end-to-end request latencies.
+
+Run from backend (expanded dataset must have been generated as in Phase 2):
+python benchmarks/calibrate_orchestration.py --data-dir data/expanded --output-dir data/expanded/calibration --model bm25
+python benchmarks/calibrate_orchestration.py --data-dir data/expanded --output-dir data/expanded/calibration --model hybrid_minilm
+
+The neural retrieval run requires the optional MiniLM dependencies and local model
+weights. The BM25 run is complete; the neural calibration has not been executed
+in this environment. Do not generalize the BM25 decision to neural retrieval.
+
+For general-search integration checks:
+python benchmarks/benchmark_general_routes.py --calibration-config benchmarks/calibration_results/bm25/frozen_config.json --output-dir data/expanded/general_calibration
+
+For the independent category audit, see calibration_results/catalog_audit. Structural
+checks passed; human review and adjudication remain pending. The audit sample covers
+the classifier's candidate universe only. This is not a human shopping study.
+
+BM25 results
+
+Total query-condition-policy comparisons: 16,600 (11,200 calibration, 2,070
+validation, 3,330 reused test). All 38 unit/regression tests passed. General-search
+integration: 8 scenarios, 4 conditions, 4 policies (128 combinations); calibrated
+policy had zero budget/deadline violations and recovered the preferred partner
+product in all eight within-limit cases and none of the eight over-limit cases.
+
+None of the 12 weight combinations passed the calibration gate. The frozen
+exploratory candidate uses price .04, delay 0, handoff .02. Its worst calibration
+Hit@5 loss was 2.5 percentage points; validation losses reached 2.174 percentage
+points for Hit@5 and .024396 for MRR. Its mean stockout normalized top-result price
+difference vs legacy was -.309504 in calibration and -.291519 on validation.
+Preferred target retention was 100% in both feasible partner stockout conditions.
+On reused test, natural Hit@5 was 41.44% vs 42.34% legacy; no-partner Hit@5
+was 36.49% vs 40.09%. High-cost stockout price delta vs original target was -2.69%
+for the candidate and +35.00% for legacy (paired difference -37.69 percentage
+points, 95% bootstrap CI [-43.30, -32.39] percentage points).
+No exact Hit@5 paired test was significant after Holm adjustment. This does not
+establish equivalence. The legacy policy remains the recommended policy, and
+the candidate is not promoted. No real conversions, profits, delivery performance
+or customer preferences can be inferred from these simulations.
+
+The saved per-query CSVs are gzip-compressed without changing their contents.

@@ -1,0 +1,2 @@
+policy,worst_hit_delta,worst_mrr_delta,worst_no_result_delta,mean_stockout_price_delta,high_cost_price_delta,target_recovery_rate,passes,violation
+p0.04_d0.00,-0.02173913,-0.02439614,0.00000000,-0.29151881,-0.37132578,1.00000000,False,0.00613527

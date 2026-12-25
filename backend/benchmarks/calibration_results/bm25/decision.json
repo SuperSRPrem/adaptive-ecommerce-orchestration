@@ -1,0 +1,7 @@
+{
+  "candidate": "p0.04_d0.00",
+  "calibration_eligible": false,
+  "validation_eligible": false,
+  "recommended_policy": "legacy",
+  "note": "Internal screening, not deployment approval; test has been examined in Phases 2\u20133."
+}

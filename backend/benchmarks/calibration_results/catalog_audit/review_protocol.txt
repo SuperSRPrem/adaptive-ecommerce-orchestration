@@ -1,0 +1,32 @@
+Catalog category review
+
+The 240 titles are sampled at random within the four accepted categories (40 each)
+and the excluded candidate group (80). The reviewer file hides both the category
+assigned by the classifier and the inclusion/exclusion decision. It is a title-based
+audit of the pre-screened 12,642 candidates, not the full US ESCI catalog.
+
+Give only review_template.csv and these labeling instructions to two independent
+reviewers, with no access to audit_key.csv, classifier output or each other's labels.
+Each reviewer saves a separate CSV, preserving every audit_id, and fills review_label
+with exactly one of: phone, laptop, watch, refrigerator, other, uncertain.
+
+phone: complete mobile phone or smartphone, not a case, charger, toy or accessory.
+laptop: complete portable computer, including notebooks and convertible laptops;
+not a desktop, standalone tablet, bag, adapter or replacement component.
+watch: complete wristwatch or smartwatch (including fitness tracker watches),
+not a replacement strap, case, charger or clock.
+refrigerator: complete household or compact refrigeration appliance, including
+mini-fridges; not a loose component, organizer, thermometer or standalone freezer.
+other: not one of the four device categories.
+uncertain: title does not allow a reliable classification; explain in review_note.
+Do not infer unstated details. Review titles independently, not search engine output.
+
+After both files are received, execute from backend:
+python scripts/catalog_validation.py analyze --key benchmarks/calibration_results/catalog_audit/audit_key.csv --review-a reviewer_a.csv --review-b reviewer_b.csv --dest audit_analysis
+
+Agreement and Cohen's kappa (determinate ratings) will be computed. For disagreements
+or uncertain cases, obtain a third review or documented consensus based on available
+product metadata. Save a complete adjudicated copy of the review file, resolve all
+uncertainties, and rerun the command with --adjudicated adjudicated.csv.
+Only then report the stratum and weighted estimates. Preserve the original reviews.
+No independent human reviews have yet been collected.
