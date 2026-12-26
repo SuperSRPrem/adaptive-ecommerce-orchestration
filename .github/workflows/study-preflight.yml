@@ -1,0 +1,64 @@
+name: Hybrid MiniLM study preflight
+on:
+  push:
+    branches: [study-preflight-run]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "2"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install data and inference dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r backend/requirements.txt -r backend/requirements-retrieval.txt httpx pyarrow 'numpy==2.3.5' 'pandas==2.2.3'
+      - name: Reconstruct the frozen catalog
+        run: |
+          git lfs install
+          GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/amazon-science/esci-data.git "$RUNNER_TEMP/esci"
+          git -C "$RUNNER_TEMP/esci" checkout 7916cdf6ab75a462e77f20ab40428a10923998d5
+          git -C "$RUNNER_TEMP/esci" lfs pull --include="shopping_queries_dataset/*.parquet"
+          cd backend
+          python scripts/export_expanded_inputs.py --esci-dir "$RUNNER_TEMP/esci/shopping_queries_dataset" --output-dir "$RUNNER_TEMP/candidates"
+          python scripts/build_expanded_catalog.py --input-dir "$RUNNER_TEMP/candidates"
+          python - <<'PY'
+          import hashlib,json,pathlib
+          c=json.loads(pathlib.Path('benchmarks/calibration_results/hybrid_minilm/frozen_config.json').read_text())
+          for name,key in [('products.csv','catalog_sha256'),('query_products.csv','labels_sha256')]:
+              actual=hashlib.sha256((pathlib.Path('data/expanded')/name).read_bytes()).hexdigest()
+              assert actual==c[key], (name,actual,c[key])
+          PY
+      - name: Cache pretrained model and record revision
+        run: |
+          mkdir -p backend/data/expanded/study_preflight
+          python - <<'PY'
+          from huggingface_hub import snapshot_download
+          from pathlib import Path
+          import json,platform,importlib.metadata
+          model=snapshot_download("sentence-transformers/all-MiniLM-L6-v2", ignore_patterns=["onnx/*","openvino/*","*.h5","*.msgpack","*.ot"])
+          info={"model_path_revision":Path(model).name,"python":platform.python_version()}
+          for pkg in ("numpy","pandas","scikit-learn","sentence-transformers","torch","transformers","huggingface-hub"):
+              info[pkg]=importlib.metadata.version(pkg)
+          Path("backend/data/expanded/study_preflight/runtime.json").write_text(json.dumps(info,indent=2))
+          PY
+      - name: Run selected-model preflight
+        working-directory: backend
+        run: python benchmarks/preflight_study.py --data-dir data/expanded --output-dir data/expanded/study_preflight
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hybrid-minilm-preflight
+          path: backend/data/expanded/study_preflight/
+          if-no-files-found: warn
+          retention-days: 7
