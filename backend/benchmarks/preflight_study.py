@@ -81,7 +81,8 @@ def main():
     assert digest(args.data_dir/"query_products.csv")==config["labels_sha256"]
     model="bm25" if args.smoke_bm25 else config["model"]
     engine=SearchEngine(str((args.data_dir/"products.csv").resolve()),retrieval_model=model,
-                        orchestration_policy="calibrated",routing_weights=RoutingWeights(**config["weights"]))
+                        orchestration_policy="calibrated",routing_weights=RoutingWeights(**config["weights"]),
+                        embedding_model=os.environ.get("STUDY_PREFLIGHT_MODEL_PATH", "sentence-transformers/all-MiniLM-L6-v2"))
     catalog=engine.products.set_index("product_id")
     assert catalog.index.is_unique
     scenarios=json.loads((BACKEND/"data/scenarios.json").read_text())

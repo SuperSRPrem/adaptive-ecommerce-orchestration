@@ -45,8 +45,10 @@ jobs:
           python - <<'PY'
           from huggingface_hub import snapshot_download
           from pathlib import Path
-          import json,platform,importlib.metadata
+          import json,platform,importlib.metadata,os
           model=snapshot_download("sentence-transformers/all-MiniLM-L6-v2", revision="1110a243fdf4706b3f48f1d95db1a4f5529b4d41", ignore_patterns=["onnx/*","openvino/*","*.h5","*.msgpack","*.ot"])
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write("STUDY_PREFLIGHT_MODEL_PATH="+model+"\n")
           info={"model_path_revision":Path(model).name,"python":platform.python_version()}
           for pkg in ("numpy","pandas","scikit-learn","sentence-transformers","torch","transformers","huggingface-hub"):
               info[pkg]=importlib.metadata.version(pkg)
