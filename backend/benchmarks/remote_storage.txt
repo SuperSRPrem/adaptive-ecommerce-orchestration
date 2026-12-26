@@ -1,0 +1,48 @@
+Independent study deployment: PostgreSQL storage
+
+The original local SQLite mode remains the default. To use durable PostgreSQL
+storage (including Neon), install backend/requirements-storage.txt in the
+backend runtime. Create a dedicated, empty private database for this study.
+Set EXPERIMENT_DATABASE_URL to its PostgreSQL connection URL on the backend
+host only. Do not set EXPERIMENT_DB_PATH simultaneously. Do not put the URL
+in Git, frontend VITE_* variables or participant exports.
+
+The same session allocation, server-recorded tasks, questionnaire JSON and
+CSV export are used by both backends. PostgreSQL transactions use a
+transaction-scoped advisory lock so concurrent requests cannot allocate
+unbalanced groups or duplicate submissions. The database configuration
+manifest prevents legacy/calibrated data from being combined. The
+researcher token is still required to read summaries and exports.
+
+For the frozen study use EXPERIMENT_MODEL=hybrid_minilm and the original
+frozen catalog, snapshot and runtime setup in study_preflight.txt. Start
+in pilot phase and do not recruit until the final scenario findings and
+independent audit/approval are addressed. Verify actual storage persistence
+and calibrated health on the host. A legacy deployment for UI checks must
+use a separate database, never the calibrated study database.
+
+For local testing, leave EXPERIMENT_DATABASE_URL unset and use SQLite.
+For PostgreSQL integration tests set TEST_POSTGRES_URL to a dedicated
+disposable database; each test creates and removes its own isolated schema.
+Do not point the test suite at a participant database.
+
+Vercel projects: import the main repository into separate projects with roots
+frontend (Vite) and backend (FastAPI, app.py). The backend requirements include
+the storage driver. Set EXPERIMENT_DATABASE_URL and RESEARCHER_ACCESS_TOKEN
+privately on the backend before activation; never on the frontend. The frontend
+must set VITE_API_BASE_URL to the new backend's verified HTTPS URL, not the
+old host. A Vercel app with no remote storage URL refuses startup.
+
+The calibrated model adds sizable CPU inference dependencies and a frozen
+catalog not included in the default production data. The deployment must
+still supply these inputs and demonstrate acceptable model startup/memory on
+the chosen hosting service. This storage change alone does not certify
+calibrated hosting. Do not use a legacy-only deployment to collect final
+study responses.
+
+Storage verification: PostgreSQL 16 service on an isolated GitHub Actions
+runner, 57/57 backend tests passed (six PostgreSQL-specific tests).
+https://github.com/SuperSRPrem/adaptive-ecommerce-orchestration/actions/runs/52012683657
+Synthetic fixtures only; no participant database was used. The Vercel
+entrypoint and missing-remote-URL guard were checked locally. An actual
+Neon database and production hosting have not yet been provisioned.

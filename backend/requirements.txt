@@ -5,3 +5,5 @@ numpy
 scikit-learn
 pydantic
 matplotlib
+
+-r requirements-storage.txt
