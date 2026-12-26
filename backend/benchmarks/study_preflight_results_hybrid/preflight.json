@@ -1,0 +1,18 @@
+{
+  "synthetic_only": true,
+  "model": "hybrid_minilm",
+  "candidate": "p0.02_d0.00",
+  "selected_model_run": true,
+  "catalog_sha256": "858779e6eddc23c841841eab0474ea8d035542b881cf8dbf730173a2d02b55c0",
+  "products": 8944,
+  "sessions": 32,
+  "mode_checks": 96,
+  "api_and_export_checks_passed": true,
+  "scenario_blockers": [
+    "laptop_partner_recovery_2: partner target not recovered",
+    "phone_normal_1/baseline: in-stock target missing"
+  ],
+  "scenario_gate_passed": false,
+  "query_range_issues": [],
+  "participant_collection_approved": false
+}

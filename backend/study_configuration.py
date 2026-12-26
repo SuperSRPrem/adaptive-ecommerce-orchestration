@@ -1,5 +1,7 @@
 """Opt-in, fail-closed configuration for the calibrated study."""
 import hashlib
+from importlib.metadata import version
+import platform
 import json
 import os
 from pathlib import Path
@@ -7,8 +9,27 @@ import sqlite3
 
 from orchestration import RoutingWeights
 from search_engine import SearchEngine
+from retrieval import MINILM_MODEL
 
 BACKEND = Path(__file__).resolve().parent
+# Exact public snapshot used in the selected-model preflight.
+MINILM_REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+
+
+def resolve_model_snapshot():
+    from huggingface_hub import snapshot_download
+    path = Path(snapshot_download(MINILM_MODEL, revision=MINILM_REVISION,
+                                  local_files_only=True))
+    if path.name != MINILM_REVISION or not path.is_dir():
+        raise RuntimeError("The pinned MiniLM snapshot is not available.")
+    return path
+
+
+def runtime_versions():
+    return {"python": platform.python_version(),
+            **{name: version(name) for name in ("numpy", "pandas", "scikit-learn",
+                "scipy", "sentence-transformers", "torch", "transformers", "huggingface-hub")}}
+
 
 
 def sha256(path):
@@ -33,7 +54,8 @@ def bind_database(path, manifest):
             conn.execute("INSERT INTO study_configuration VALUES (1, ?)", (serialized,))
 
 
-def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine):
+def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine,
+                       model_resolver=resolve_model_snapshot, runtime_resolver=runtime_versions):
     env = os.environ if env is None else env
     selection = env.get("EXPERIMENT_MODEL", "legacy")
     if selection == "legacy":
@@ -57,7 +79,11 @@ def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine
     db_path = Path(db_setting).resolve()
     if db_path == (backend / "data/experiments.db").resolve():
         raise RuntimeError("Calibrated mode must use a separate database.")
+    # Resolve the exact cached snapshot, not a mutable main-branch model reference.
+    model_path = model_resolver()
     manifest = {
+        "embedding_model": MINILM_MODEL, "embedding_model_revision": MINILM_REVISION,
+        "runtime_versions": runtime_resolver(),
         "model": selection, "candidate": config["candidate"], "weights": config["weights"],
         "catalog_sha256": config["catalog_sha256"], "labels_sha256": config["labels_sha256"],
         "calibration_config_sha256": sha256(config_path),
@@ -70,6 +96,6 @@ def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine
     engine = engine_factory(str(data / "products.csv"), retrieval_model=selection,
                             orchestration_policy="calibrated",
                             routing_weights=RoutingWeights(**config["weights"]),
-                            local_files_only=True)
+                            embedding_model=str(model_path), local_files_only=True)
     bind_database(db_path, manifest)
     return engine, manifest

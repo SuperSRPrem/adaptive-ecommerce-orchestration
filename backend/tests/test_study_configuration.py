@@ -5,10 +5,12 @@ import sqlite3
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from study_configuration import build_study_engine
+from study_configuration import build_study_engine, MINILM_REVISION, resolve_model_snapshot
+from retrieval import MINILM_MODEL
 
 
 class StudyConfigurationTests(unittest.TestCase):
@@ -39,20 +41,28 @@ class StudyConfigurationTests(unittest.TestCase):
         self.env = {"EXPERIMENT_MODEL": "hybrid_minilm", "EXPERIMENT_DATA_DIR": str(self.data),
                     "EXPERIMENT_DB_PATH": str(self.db)}
         self.factory = Mock()
+        self.model_resolver = Mock(return_value=self.root / MINILM_REVISION)
+        self.runtime_resolver = Mock(return_value={"python":"test", "torch":"test"})
 
     def build(self, env=None):
         return build_study_engine(self.env if env is None else env, backend=self.root,
-                                  engine_factory=self.factory)
+                                  engine_factory=self.factory, model_resolver=self.model_resolver,
+                                  runtime_resolver=self.runtime_resolver)
 
     def test_default_unchanged(self):
         self.assertEqual(self.build({}), (self.factory.return_value, None))
         self.factory.assert_called_once_with()
         self.assertFalse(self.db.exists())
+        self.model_resolver.assert_not_called()
+        self.runtime_resolver.assert_not_called()
 
     def test_frozen_configuration_and_database_identity(self):
         engine, manifest = self.build()
         self.assertEqual(engine, self.factory.return_value)
         self.assertEqual(manifest["model"], "hybrid_minilm")
+        self.assertEqual(manifest["embedding_model_revision"], MINILM_REVISION)
+        self.assertEqual(manifest["runtime_versions"], self.runtime_resolver.return_value)
+        self.assertEqual(self.factory.call_args.kwargs["embedding_model"], str(self.model_resolver.return_value))
         self.assertEqual(self.factory.call_args.kwargs["orchestration_policy"], "calibrated")
         self.assertTrue(self.factory.call_args.kwargs["local_files_only"])
         self.assertEqual(self.factory.call_args.kwargs["routing_weights"].price, .02)
@@ -74,6 +84,30 @@ class StudyConfigurationTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "hash mismatch"):
             self.build()
         self.factory.assert_not_called()
+
+    def test_reject_changed_runtime(self):
+        self.build()
+        self.runtime_resolver.return_value = {"python":"changed"}
+        with self.assertRaisesRegex(RuntimeError, "different configuration"):
+            self.build()
+
+    def test_resolver_requests_exact_cached_revision(self):
+        snapshot = self.root / MINILM_REVISION
+        snapshot.mkdir()
+        download = Mock(return_value=str(snapshot))
+        with patch.dict(sys.modules, {"huggingface_hub": SimpleNamespace(snapshot_download=download)}):
+            self.assertEqual(resolve_model_snapshot(), snapshot)
+            download.assert_called_once_with(MINILM_MODEL, revision=MINILM_REVISION, local_files_only=True)
+            download.return_value = str(self.root)
+            with self.assertRaisesRegex(RuntimeError, "pinned MiniLM snapshot"):
+                resolve_model_snapshot()
+
+    def test_missing_pinned_snapshot(self):
+        self.model_resolver.side_effect = RuntimeError("pinned snapshot unavailable")
+        with self.assertRaisesRegex(RuntimeError, "pinned snapshot unavailable"):
+            self.build()
+        self.factory.assert_not_called()
+        self.assertFalse(self.db.exists())
 
     def test_no_silent_model_fallback(self):
         self.factory.side_effect = RuntimeError("weights unavailable")

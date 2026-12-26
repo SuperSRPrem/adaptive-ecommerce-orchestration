@@ -88,3 +88,31 @@ database and the manifest with the study exports; no actual participant records
 are committed. Do not collect main-study responses until the pilot has passed and
 the protocol is approved. A model/configuration change requires a separate
 database and study version interpretation.
+
+Selected-model preflight (2026-12-27)
+Run: https://github.com/SuperSRPrem/adaptive-ecommerce-orchestration/actions/runs/51995483863
+Source commit: e6766720cbeb8800c267996707f40f83cde4fd58 (isolated test branch).
+The frozen dataset was rebuilt from source and both SHA-256 hashes matched.
+The actual Hybrid MiniLM model completed 32 synthetic sessions and 96 mode
+checks, with API/export checks passed and no query range issues. Scenario
+gate failed on laptop_partner_recovery_2 (target not recovered, no trigger)
+and phone_normal_1/baseline (target missing; both other modes retrieved rank
+5). No actual participant responses were generated. Results and runtime
+metadata are preserved in study_preflight_results_hybrid. Do not remove or
+replace these scenarios just to improve preflight results. This is not
+deployment approval.
+
+The backend now resolves the exact cached MiniLM snapshot used by this run,
+1110a243fdf4706b3f48f1d95db1a4f5529b4d41, rather than a mutable model branch.
+Before calibrated startup, install the optional retrieval requirements and
+populate the cache from the backend host or its build environment:
+python -c "from huggingface_hub import snapshot_download; snapshot_download('sentence-transformers/all-MiniLM-L6-v2', revision='1110a243fdf4706b3f48f1d95db1a4f5529b4d41', ignore_patterns=['onnx/*','openvino/*','*.h5','*.msgpack','*.ot'])"
+
+The snapshot must be accessible in the actual runtime environment. The
+manifest now includes exact revision and actual dependency/Python versions;
+changes are rejected for an existing study database. Legacy mode remains
+unchanged. The pinned snapshot cache lookup and manifest have local unit tests.
+Actual calibrated hosting is not yet verified. A persistent disk is required
+for SQLite, and a free ephemeral Render web service cannot safely retain
+survey responses. Deployment remains pending the final investigation and
+independent review/approval.
