@@ -1,0 +1,82 @@
+Human evaluation analysis plan (v3, before main recruitment)
+
+Primary research question
+Does the orchestrated system improve stated repeat-purchase intention compared
+with the optimized system in assigned partner-recovery tasks? The primary
+endpoint is each participant's 1–5 rating of repeat-purchase intention under
+the two conditions. Compare the paired ratings, not independent groups. Keep
+all completed assigned partner-recovery sessions, including cases where
+recovery failed; do not condition the analysis on successful recovery.
+
+Design
+One assigned task per session; three search conditions, with randomized column
+order and balanced allocation across normal, partner-recovery, substitute-only
+and general task groups. Keep condition identities masked in participant-facing
+results and questionnaire; partner fulfillment information itself is visible
+and may reveal the treatment. We therefore describe this as condition-label
+masking, not guaranteed double blinding. Products are drawn from Amazon ESCI;
+stock, retailer/partner prices, availability and delivery are simulated. The
+experiment measures task success, choices and self-reported intentions, not
+real sales, actual repeat purchases or profit.
+
+Before main recruitment
+Obtain institutional/guide approval for the study, consent and recruitment.
+Participation must be voluntary; no consequence for nonparticipation. Obtain
+two independent blinded catalog audits and finish the selected-model preflight.
+Record the exact model revision, dependency versions, frozen catalog hashes,
+routing weights, scenario version, backend and frontend commit, and health
+manifest. Ensure the actual deployed service matches. Keep research exports
+private and do not publish identifiable free text or session-level records.
+
+Run a separate pilot (target 24 completed participants, approximately six per
+task group). Inspect the six possible column orders, all stages on phone and
+desktop, consent, assignment, survey completeness, actual backend identity,
+submission persistence, and export. Document failed/abandoned sessions when
+available. Pilot participants must not join the main study. Do not include
+pilot responses in inference or tune the ranking to produce favorable ratings.
+Resolve any issues, recheck and document protocol changes before main
+recruitment; use a separate phase/store as appropriate.
+
+Sample-size planning (recommendation pending recruitment feasibility)
+For a two-sided exact sign test at alpha=.05, assuming 30% tied ratings and
+a 70% probability of a positive difference among non-ties, approximately 73
+completed partner-recovery sessions yield at least 80% prospective power.
+With four equally allocated groups this is about 292 completed sessions.
+For the stronger assumed effect of 75%, the corresponding counts are 48 and
+192. These are assumptions, not observed effects or journal requirements.
+Confirm a fixed recruitment target and stop rule before main recruitment;
+allow for attrition. If recruitment is limited, report precision and the
+exploratory nature of findings; do not repeatedly inspect p-values or change
+the primary outcome, effect assumptions or sample target after seeing results.
+
+Analysis
+Analyze only v3 main-phase exports from the frozen configuration, one completed
+session per participant (ask participants not to repeat; session IDs alone
+cannot establish unique people). Retain incomplete/withdrawn counts when
+available; no imputation. Verify unique session IDs, assigned group, condition
+mapping, all seven required ordinal ratings and selection flags; investigate
+invalid data and document any excluded records before analyzing. The script
+rejects malformed or mixed-phase inputs rather than silently dropping rows.
+
+For the primary comparison calculate orchestrated minus optimized rating,
+report counts of positive/negative/tied differences, medians, median paired
+difference, proportion positive among non-ties with exact 95% binomial CI,
+and two-sided exact paired sign-test p-value. Ties are reported and excluded
+from the test denominator. All ties imply p=1, without a conditional
+proportion or CI. With no eligible sessions the result is unavailable.
+The primary test is at .05, with no multiplicity correction because it is a
+single prespecified endpoint. The six secondary paired comparisons in the
+partner-recovery group are satisfaction, purchase intention, perceived
+relevance, perceived diversity, ease of finding and return intention;
+Holm-adjust their p-values as one exploratory family. Other task groups,
+baseline comparisons, rating distributions, product selections, target match,
+rank, delivery, price and latency are descriptive/exploratory. Retain null and
+unfavorable findings and report uncertainty, missingness, recruitment limits,
+and possible order/position, selection and demand effects. No claims of
+causal long-term retention or actual commercial conversion.
+
+Execution (after final export, from backend)
+python benchmarks/analyze_human_study.py --input /private/main_export.csv --output /private/main_summary.json
+The script uses scipy (already a scikit-learn dependency) and outputs
+aggregate information only. Keep raw exports outside the public repository.
+No participant data have been analyzed by this plan.
