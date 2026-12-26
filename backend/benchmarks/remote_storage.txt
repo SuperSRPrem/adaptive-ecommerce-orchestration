@@ -46,3 +46,29 @@ https://github.com/SuperSRPrem/adaptive-ecommerce-orchestration/actions/runs/520
 Synthetic fixtures only; no participant database was used. The Vercel
 entrypoint and missing-remote-URL guard were checked locally. An actual
 Neon database and production hosting have not yet been provisioned.
+
+Alternative: GitHub JSON storage
+
+Create a dedicated private repository with an initialized main branch. Set
+GITHUB_STORAGE_REPO=SuperSRPrem/ecommerce-study-responses and the private
+GITHUB_STORAGE_TOKEN (fine-grained Contents read/write and Metadata read on
+that repository only) on the existing BACKEND hosting service. Unset
+EXPERIMENT_DATABASE_URL and EXPERIMENT_DB_PATH. Do not set a VITE_ token.
+Set RESEARCHER_ACCESS_TOKEN separately if not already configured.
+
+The study uses study.json as its authoritative JSON snapshot, including
+assignments, server-recorded tasks, submissions and configuration. SQLite
+runs in memory for existing SQL logic, reconstructing from the snapshot.
+Blob SHA preconditions and bounded transaction retries preserve concurrent
+updates; failed writes do not receive a success response. There is no local
+fallback. GitHub must be reachable and the storage repo must remain private.
+Use a fresh repository for a different model/configuration; legacy and
+calibrated records may not share a study.json. Never edit study.json by hand.
+
+This is a low-volume study solution, not a general-purpose database.
+Each mutation is a commit; GitHub API rate limits apply. Snapshot size is
+limited to 20 MiB; large reads use the immutable blob endpoint. Export
+regular CSV backups. On Render/Vercel, study collection without configured
+remote storage is blocked. Keep synthetic smoke/pilot data separate from
+main responses; the frozen calibrated model and catalog still need to be
+deployed and verified before recruitment.

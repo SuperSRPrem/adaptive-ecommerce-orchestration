@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from pathlib import Path
 import sqlite3
+from study_github import connect_github
 
 # One transaction at a time for allocation, submission and consistent exports.
 # This lock is database-scoped and released automatically on commit/rollback.
@@ -24,13 +25,14 @@ class PostgresConnection:
 
 
 class StudyDatabase:
-    def __init__(self, *, path=None, url=None):
-        if bool(path) == bool(url):
-            raise RuntimeError("Specify exactly one study database path or URL.")
+    def __init__(self, *, path=None, url=None, github=None):
+        if sum(bool(v) for v in (path, url, github)) != 1:
+            raise RuntimeError("Specify exactly one study storage backend.")
         if url and not url.startswith(("postgresql://", "postgres://")):
             raise RuntimeError("EXPERIMENT_DATABASE_URL must be a PostgreSQL URL.")
         self.path = Path(path) if path else None
         self._url = url
+        self.github = github
 
     @property
     def remote(self):
@@ -38,7 +40,10 @@ class StudyDatabase:
 
     @contextmanager
     def connect(self):
-        if self.remote:
+        if self.github is not None:
+            with connect_github(self.github) as conn:
+                yield conn
+        elif self.remote:
             try:
                 import psycopg
                 from psycopg.rows import dict_row

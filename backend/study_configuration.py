@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 from study_database import StudyDatabase, remote_url
+from study_github import github_storage, retry_conflicts
 
 from orchestration import RoutingWeights
 from search_engine import SearchEngine
@@ -36,6 +37,7 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+@retry_conflicts
 def bind_database(database, manifest):
     """Refuse existing unversioned response databases or mismatched configurations."""
     if not isinstance(database, StudyDatabase):
@@ -59,11 +61,12 @@ def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine
     env = os.environ if env is None else env
     selection = env.get("EXPERIMENT_MODEL", "legacy")
     url = remote_url(env)
+    github = github_storage(env)
     if selection == "legacy":
-        if url:
+        if url or github:
             # Legacy remains a separate configuration, never writes into a
             # calibrated study database. Useful for isolated deployment tests.
-            manifest = {"model": "legacy", "storage": "postgresql",
+            manifest = {"model": "legacy", "storage": "github" if github else "postgresql",
                         "catalog_sha256": sha256(backend / "data/products.csv"),
                         "scenario_sha256": sha256(backend / "data/scenarios.json"),
                         "backend_sha256": {name: sha256(backend / name) for name in
@@ -71,7 +74,9 @@ def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine
                              "evaluator.py", "experiment_store.py", "study_configuration.py",
                              "study_database.py")}}
             engine = engine_factory()
-            bind_database(StudyDatabase(url=url), manifest)
+            if github:
+                manifest["backend_sha256"]["study_github.py"] = sha256(backend / "study_github.py")
+            bind_database(StudyDatabase(github=github) if github else StudyDatabase(url=url), manifest)
             return engine, manifest
         return engine_factory(), None
     if selection != "hybrid_minilm":
@@ -87,7 +92,9 @@ def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine
     for file, key in (("products.csv", "catalog_sha256"), ("query_products.csv", "labels_sha256")):
         if sha256(data / file) != config[key]:
             raise RuntimeError(f"Frozen dataset hash mismatch: {file}")
-    if url:
+    if github:
+        database = StudyDatabase(github=github)
+    elif url:
         database = StudyDatabase(url=url)
     else:
         db_setting = env.get("EXPERIMENT_DB_PATH")
@@ -103,7 +110,7 @@ def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine
         "embedding_model": MINILM_MODEL, "embedding_model_revision": MINILM_REVISION,
         "runtime_versions": runtime_resolver(),
         "model": selection, "candidate": config["candidate"], "weights": config["weights"],
-        "storage": "postgresql" if url else "sqlite",
+        "storage": "github" if github else "postgresql" if url else "sqlite",
         "catalog_sha256": config["catalog_sha256"], "labels_sha256": config["labels_sha256"],
         "calibration_config_sha256": sha256(config_path),
         "scenario_sha256": sha256(backend / "data/scenarios.json"),
@@ -111,6 +118,8 @@ def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine
                            ("api.py", "search_engine.py", "retrieval.py", "orchestration.py",
                             "evaluator.py", "experiment_store.py", "study_configuration.py", "study_database.py")},
     }
+    if github:
+        manifest["backend_sha256"]["study_github.py"] = sha256(backend / "study_github.py")
     # Model initialization must succeed; never silently use another model.
     engine = engine_factory(str(data / "products.csv"), retrieval_model=selection,
                             orchestration_policy="calibrated",

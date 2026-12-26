@@ -3,6 +3,7 @@ import io
 import json
 import os
 from study_database import StudyDatabase, remote_url
+from study_github import github_storage, retry_conflicts
 import random
 from itertools import permutations
 from collections import Counter
@@ -23,6 +24,12 @@ class ExperimentStore:
     def __init__(self, db_path: Optional[str] = None, *, database_url: Optional[str] = None):
         if db_path is not None and database_url is not None:
             raise RuntimeError("Specify either a database path or URL, not both.")
+        github = github_storage(os.environ) if db_path is None and database_url is None else None
+        if github:
+            self.db_path = None
+            self.database = StudyDatabase(github=github)
+            self._init_db()
+            return
         url = database_url if database_url is not None else remote_url(os.environ) if db_path is None else None
         if url:
             self.db_path = None
@@ -45,6 +52,7 @@ class ExperimentStore:
     def _connect(self):
         return self.database.connect()
 
+    @retry_conflicts
     def _init_db(self) -> None:
         with self._connect() as conn:
             conn.execute(
@@ -120,6 +128,7 @@ class ExperimentStore:
             )""")
             conn.commit()
 
+    @retry_conflicts
     def allocate_session(self, session_id, scenarios, phase):
         """Balance assignments within phase, keeping assignments stable on retries."""
         with self._connect() as conn:
@@ -167,6 +176,7 @@ class ExperimentStore:
     def _now_iso() -> str:
         return datetime.now(timezone.utc).isoformat()
 
+    @retry_conflicts
     def upsert_session(
         self,
         session_id: str,
@@ -228,6 +238,7 @@ class ExperimentStore:
             "updated_at": now,
         }
 
+    @retry_conflicts
     def record_task(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         now = self._now_iso()
         session_id = str(payload["session_id"])
@@ -310,6 +321,7 @@ class ExperimentStore:
             "recorded_at": now,
         }
 
+    @retry_conflicts
     def record_study_submission(self, payload):
         """Use the immutable server-recorded task, never client-supplied results or evaluation."""
         session_id = payload["session_id"]
@@ -387,6 +399,7 @@ class ExperimentStore:
                 [r for r in tasks if r["session_id"] in allowed],
                 [r for r in submissions if r["session_id"] in allowed])
 
+    @retry_conflicts
     def record_submission(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         now = self._now_iso()
         session_id = str(payload["session_id"])

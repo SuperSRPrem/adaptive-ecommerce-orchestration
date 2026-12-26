@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from study_configuration import build_study_engine
 from evaluator import Evaluator
 from experiment_store import ExperimentStore
+from study_github import StorageError
 
 import json
 import os
@@ -47,6 +48,17 @@ store = ExperimentStore()
 STUDY_PHASE = os.environ.get("EXPERIMENT_PHASE", "pilot")
 if STUDY_PHASE not in ("pilot", "main"):
     raise RuntimeError("EXPERIMENT_PHASE must be pilot or main")
+
+@app.exception_handler(StorageError)
+def storage_unavailable(request, exc):
+    from fastapi.responses import JSONResponse
+    return JSONResponse(status_code=503, content={"detail": str(exc)}, headers={"Cache-Control": "no-store"})
+
+
+def require_durable_study():
+    if (os.environ.get("RENDER") == "true" or os.environ.get("VERCEL") == "1") and not (store.database.remote or store.database.github):
+        raise HTTPException(status_code=503, detail="Study storage is not configured. Please contact the researcher.")
+
 
 MODES = ("baseline", "optimized", "orchestrated")
 def require_researcher(authorization: Optional[str] = Header(default=None)):
@@ -296,7 +308,7 @@ def evaluate(
 # EXPERIMENT PERSISTENCE & RESEARCHER EXPORT
 # =====================================================
 
-@app.post("/experiments/session")
+@app.post("/experiments/session", dependencies=[Depends(require_durable_study)])
 def upsert_experiment_session(request: SessionUpsertRequest):
     try:
         return store.allocate_session(request.session_id, scenarios(), STUDY_PHASE)
@@ -304,7 +316,7 @@ def upsert_experiment_session(request: SessionUpsertRequest):
         raise HTTPException(status_code=409, detail=str(e))
 
 
-@app.post("/experiments/run")
+@app.post("/experiments/run", dependencies=[Depends(require_durable_study)])
 def run_experiment(request: ExperimentRunRequest):
     try:
         allocated = store.get_allocation(request.session_id)
@@ -366,7 +378,7 @@ def run_experiment(request: ExperimentRunRequest):
         raise HTTPException(status_code=409, detail=str(e))
 
 
-@app.post("/experiments/submit")
+@app.post("/experiments/submit", dependencies=[Depends(require_durable_study)])
 def submit_experiment(request: ExperimentSubmissionRequest):
     try:
         return store.record_study_submission(request.model_dump())
