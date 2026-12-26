@@ -116,3 +116,42 @@ Actual calibrated hosting is not yet verified. A persistent disk is required
 for SQLite, and a free ephemeral Render web service cannot safely retain
 survey responses. Deployment remains pending the final investigation and
 independent review/approval.
+
+Selected-model rerun and miss diagnostics
+Run: https://github.com/SuperSRPrem/adaptive-ecommerce-orchestration/actions/runs/52003086384
+Source commit: 31771d567711773ff255a576b9ccf9654f9cb7aa (isolated diagnostic branch).
+The second selected-model run used the same pinned snapshot and frozen data.
+Its preflight report and all scenario checks are identical to the first run.
+The diagnostic results, including complete returned top-five lists and decision
+traces, are preserved in study_preflight_results_hybrid_diagnostics.
+
+Phone normal 1 (B01CR1FQMG): the target is present, in stock, and its exact
+catalog title was queried. Hybrid relevance 0.762670; category rank 11,
+internal rank 6. The iPhone 6S Plus 64 GB listing B06XR1K6HR scored
+0.788141 and ranked first. Baseline returned five other listings; both
+optimized and orchestrated retrieved the target at rank 5. This is an
+observed ranking limitation, not a target mapping or inventory error.
+
+Laptop partner recovery 2 (B013HD3INW): target is out of internal stock and
+partner available. Hybrid relevance 0.745667 (BM25 0.825115, MiniLM cosine
+0.666220), category rank 41. B07JWCC8YG, an in-stock MacBook Air with 256 GB
+storage, ranked first (0.822604); the routing policy explicitly selected
+internal fulfillment for its inferred preferred listing and did not trigger.
+A similarly specified in-stock 4 GB/128 GB listing also exists, but different
+ASINs are not automatically treated as identical. The target was absent from
+all three top fives. This is a limitation of inferring the desired item from
+query-text relevance and triggering on the highest-scoring listing; the
+observed result is consistent with the implemented policy.
+
+Synthetic results: 7/8 partner-recovery scenarios recovered the assigned
+target with orchestration, versus 0/8 in either internal-only mode. Normal
+target hits: 7/8 baseline, 8/8 optimized, 8/8 orchestrated. General tasks:
+5/8, 8/8 and 8/8 respectively for target success. Eight substitute-only
+targets remained unavailable in all modes, as expected. These are controlled
+reference-query checks, not unbiased population estimates or human responses.
+
+Keep both cases and their observed outcomes. No retrieval or routing weights
+were changed after inspection. The scenario gate still fails by its original
+definition; proceeding with these known limitations requires explicit
+agreement before pilot recruitment. No independent human audit or deployed
+calibrated host has yet been verified.

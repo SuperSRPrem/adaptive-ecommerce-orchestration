@@ -1,0 +1,888 @@
+[
+  {
+    "case": "phone_normal_1",
+    "query": "Apple iPhone 6S, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+    "target": {
+      "product_id": "B01CR1FQMG",
+      "product_title": "Apple iPhone 6S, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+      "internal_stock": 1.0,
+      "partner_available": 0.0,
+      "lexical": 0.7676571778369249,
+      "dense": 0.7576829195022583,
+      "score": 0.7626700486695916
+    },
+    "category_rank": 11,
+    "internal_rank": 6,
+    "top_category": [
+      {
+        "product_id": "B06XR1K6HR",
+        "product_title": "Apple iPhone 6S Plus, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.780076747534188,
+        "dense": 0.7962057590484619,
+        "score": 0.788141253291325
+      },
+      {
+        "product_id": "B01GSFRJEA",
+        "product_title": "Apple iPhone 6S Plus, 128GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 0.0,
+        "partner_available": 1.0,
+        "lexical": 0.7640828396911814,
+        "dense": 0.7996037006378174,
+        "score": 0.7818432701644994
+      },
+      {
+        "product_id": "B01N9I0RWL",
+        "product_title": "Apple iPhone 6S, 128GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7644220289415128,
+        "dense": 0.7943958044052124,
+        "score": 0.7794089166733627
+      },
+      {
+        "product_id": "B07J6T44P2",
+        "product_title": "Apple iPhone 6S Plus, 16GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 0.0,
+        "partner_available": 1.0,
+        "lexical": 0.7640828396911814,
+        "dense": 0.7937860488891602,
+        "score": 0.7789344442901708
+      },
+      {
+        "product_id": "B015T8BWXQ",
+        "product_title": "Apple iPhone 6S, 32GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 0.0,
+        "partner_available": 1.0,
+        "lexical": 0.7644220289415128,
+        "dense": 0.7931816577911377,
+        "score": 0.7788018433663253
+      },
+      {
+        "product_id": "B06XRG6S73",
+        "product_title": "Apple iPhone 6S, 16GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7644220289415128,
+        "dense": 0.7896149158477783,
+        "score": 0.7770184723946456
+      },
+      {
+        "product_id": "B0779BJHHK",
+        "product_title": "Apple iPhone 6S Plus, 128GB, Rose Gold - Fully Unlocked (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7748653932004967,
+        "dense": 0.7760908603668213,
+        "score": 0.775478126783659
+      },
+      {
+        "product_id": "B01L1BOQT2",
+        "product_title": "Apple iPhone SE, 1st Generation, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7626694090546139,
+        "dense": 0.7698951959609985,
+        "score": 0.7662823025078063
+      },
+      {
+        "product_id": "B0767W4VMC",
+        "product_title": "Apple iPhone 6S Plus, 64GB, Rose Gold - Fully Unlocked (Renewed)",
+        "internal_stock": 0.0,
+        "partner_available": 1.0,
+        "lexical": 0.7742578854060548,
+        "dense": 0.7552276849746704,
+        "score": 0.7647427851903625
+      },
+      {
+        "product_id": "B0774YPFLW",
+        "product_title": "Apple iPhone SE, 1st Generation, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 0.0,
+        "partner_available": 1.0,
+        "lexical": 0.7687973160022802,
+        "dense": 0.7604334950447083,
+        "score": 0.7646154055234942
+      }
+    ],
+    "top_internal": [
+      {
+        "product_id": "B06XR1K6HR",
+        "product_title": "Apple iPhone 6S Plus, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.780076747534188,
+        "dense": 0.7962057590484619,
+        "score": 0.788141253291325
+      },
+      {
+        "product_id": "B01N9I0RWL",
+        "product_title": "Apple iPhone 6S, 128GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7644220289415128,
+        "dense": 0.7943958044052124,
+        "score": 0.7794089166733627
+      },
+      {
+        "product_id": "B06XRG6S73",
+        "product_title": "Apple iPhone 6S, 16GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7644220289415128,
+        "dense": 0.7896149158477783,
+        "score": 0.7770184723946456
+      },
+      {
+        "product_id": "B0779BJHHK",
+        "product_title": "Apple iPhone 6S Plus, 128GB, Rose Gold - Fully Unlocked (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7748653932004967,
+        "dense": 0.7760908603668213,
+        "score": 0.775478126783659
+      },
+      {
+        "product_id": "B01L1BOQT2",
+        "product_title": "Apple iPhone SE, 1st Generation, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7626694090546139,
+        "dense": 0.7698951959609985,
+        "score": 0.7662823025078063
+      },
+      {
+        "product_id": "B01CR1FQMG",
+        "product_title": "Apple iPhone 6S, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7676571778369249,
+        "dense": 0.7576829195022583,
+        "score": 0.7626700486695916
+      },
+      {
+        "product_id": "B081TKTCSJ",
+        "product_title": "Apple iPhone 6S Plus, 128GB, Rose Gold - Fully Unlocked (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7569283535668948,
+        "dense": 0.75807785987854,
+        "score": 0.7575031067227174
+      },
+      {
+        "product_id": "B01DC5KALS",
+        "product_title": "Apple iPhone 6SS Plus, 128GB, Rose Gold - For AT&T (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7096428838865199,
+        "dense": 0.802641749382019,
+        "score": 0.7561423166342695
+      },
+      {
+        "product_id": "B07C7NFJMR",
+        "product_title": "Apple iPhone 6S Plus, 16GB, Rose Gold - Fully Unlocked (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 1.0,
+        "lexical": 0.7569283535668948,
+        "dense": 0.7525762319564819,
+        "score": 0.7547522927616883
+      },
+      {
+        "product_id": "B01NBL33HV",
+        "product_title": "APPLE iPhone 6S, 16GB, Rose Gold - Fully Unlocked (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7573180279522669,
+        "dense": 0.7423385381698608,
+        "score": 0.7498282830610639
+      }
+    ],
+    "results": {
+      "baseline": {
+        "triggered": false,
+        "decision_trace": {
+          "selected_action": "baseline_internal_retrieval",
+          "explanation": [
+            "Products ranked using hybrid_minilm retrieval.",
+            "Only internal inventory was searched.",
+            "No adaptive orchestration was used."
+          ]
+        },
+        "results": [
+          {
+            "product_id": "B06XR1K6HR",
+            "product_title": "Apple iPhone 6S Plus, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 15268.0,
+            "source": "internal",
+            "score": 0.788141253291325,
+            "final_price": 15268.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B01N9I0RWL",
+            "product_title": "Apple iPhone 6S, 128GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 54003.0,
+            "source": "internal",
+            "score": 0.7794089166733627,
+            "final_price": 54003.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B06XRG6S73",
+            "product_title": "Apple iPhone 6S, 16GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 94685.0,
+            "source": "internal",
+            "score": 0.7770184723946456,
+            "final_price": 94685.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B0779BJHHK",
+            "product_title": "Apple iPhone 6S Plus, 128GB, Rose Gold - Fully Unlocked (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 60478.0,
+            "source": "internal",
+            "score": 0.775478126783659,
+            "final_price": 60478.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B01L1BOQT2",
+            "product_title": "Apple iPhone SE, 1st Generation, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 66769.0,
+            "source": "internal",
+            "score": 0.7662823025078063,
+            "final_price": 66769.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          }
+        ]
+      },
+      "optimized": {
+        "triggered": false,
+        "decision_trace": {
+          "selected_action": "optimized_internal_retrieval",
+          "explanation": [
+            "Query processed using optimized relevance.",
+            "Relevance-diversity reranking was applied.",
+            "Only internal inventory was searched.",
+            "No adaptive stockout orchestration was used."
+          ]
+        },
+        "results": [
+          {
+            "product_id": "B06XR1K6HR",
+            "product_title": "Apple iPhone 6S Plus, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 15268.0,
+            "source": "internal",
+            "score": 0.788141253291325,
+            "final_price": 15268.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B0779BJHHK",
+            "product_title": "Apple iPhone 6S Plus, 128GB, Rose Gold - Fully Unlocked (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 60478.0,
+            "source": "internal",
+            "score": 0.775478126783659,
+            "final_price": 60478.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B01N9I0RWL",
+            "product_title": "Apple iPhone 6S, 128GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 54003.0,
+            "source": "internal",
+            "score": 0.7794089166733627,
+            "final_price": 54003.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B06XRG6S73",
+            "product_title": "Apple iPhone 6S, 16GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 94685.0,
+            "source": "internal",
+            "score": 0.7770184723946456,
+            "final_price": 94685.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B01CR1FQMG",
+            "product_title": "Apple iPhone 6S, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 71799.0,
+            "source": "internal",
+            "score": 0.7626700486695916,
+            "final_price": 71799.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          }
+        ]
+      },
+      "orchestrated": {
+        "triggered": false,
+        "decision_trace": {
+          "policy": "calibrated",
+          "best_product_id": "B06XR1K6HR",
+          "best_product_title": "Apple iPhone 6S Plus, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+          "internal_available": true,
+          "partner_exact_available": false,
+          "partner_route_feasible": false,
+          "selected_action": "internal_fulfillment",
+          "explanation": [
+            "Ranked catalog candidates without target or relevance labels.",
+            "Applied route-specific budget and partner delivery constraints.",
+            "Compared feasible fulfillment routes using calibrated."
+          ],
+          "selected_partner_count": 0
+        },
+        "results": [
+          {
+            "product_id": "B06XR1K6HR",
+            "product_title": "Apple iPhone 6S Plus, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 15268.0,
+            "source": "internal",
+            "score": 0.788141253291325,
+            "final_price": 15268.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B01N9I0RWL",
+            "product_title": "Apple iPhone 6S, 128GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 54003.0,
+            "source": "internal",
+            "score": 0.7794089166733627,
+            "final_price": 54003.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B0779BJHHK",
+            "product_title": "Apple iPhone 6S Plus, 128GB, Rose Gold - Fully Unlocked (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 60478.0,
+            "source": "internal",
+            "score": 0.775478126783659,
+            "final_price": 60478.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B06XRG6S73",
+            "product_title": "Apple iPhone 6S, 16GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 94685.0,
+            "source": "internal",
+            "score": 0.7770184723946456,
+            "final_price": 94685.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B01CR1FQMG",
+            "product_title": "Apple iPhone 6S, 64GB, Rose Gold - For AT&T / T-Mobile (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Rose Gold",
+            "category": "phone",
+            "price": 71799.0,
+            "source": "internal",
+            "score": 0.7626700486695916,
+            "final_price": 71799.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          }
+        ]
+      }
+    }
+  },
+  {
+    "case": "laptop_partner_recovery_2",
+    "query": "Apple MacBook Air MJVE2LL/A 13-inch Laptop 1.6GHz Core i5,4GB RAM,128GB SSD (Renewed)",
+    "target": {
+      "product_id": "B013HD3INW",
+      "product_title": "Apple MacBook Air MJVE2LL/A 13-inch Laptop 1.6GHz Core i5,4GB RAM,128GB SSD (Renewed)",
+      "internal_stock": 0.0,
+      "partner_available": 1.0,
+      "lexical": 0.8251147678878149,
+      "dense": 0.66621994972229,
+      "score": 0.7456673588050524
+    },
+    "category_rank": 41,
+    "internal_rank": null,
+    "top_category": [
+      {
+        "product_id": "B07JWCC8YG",
+        "product_title": "Apple MacBook Air MJVE2LL/A Intel Core i5-5250U X2 1.6GHz 4GB 256GB, Silver (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.8330804932595626,
+        "dense": 0.8121274709701538,
+        "score": 0.8226039821148582
+      },
+      {
+        "product_id": "B078WH4KPY",
+        "product_title": "Apple MacBook Air 13-inch Laptop 1.6GHz Core i5, MJVE2LL/A, 4GB RAM, 256GB SSD (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.8199552961405214,
+        "dense": 0.792755126953125,
+        "score": 0.8063552115468232
+      },
+      {
+        "product_id": "B07211W6X2",
+        "product_title": "Apple 13\" MacBook Air Core i5 CPU, 8GB RAM (2017 Model 128GB)",
+        "internal_stock": 1.0,
+        "partner_available": 1.0,
+        "lexical": 0.7859550413731706,
+        "dense": 0.8170031309127808,
+        "score": 0.8014790861429757
+      },
+      {
+        "product_id": "B07BGFTQ4Z",
+        "product_title": "Apple MacBook Air MJVE2LL/A 13-inch Laptop (1.6GHz Core i5,8GB RAM,128GB SSD) (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 1.0,
+        "lexical": 0.8209396182468379,
+        "dense": 0.7723132967948914,
+        "score": 0.7966264575208646
+      },
+      {
+        "product_id": "B078H42W49",
+        "product_title": "2017 Apple MacBook Air with 1.8GHz Intel Core i5 (13-inch, 8GB RAM, 128GB SSD Storage) (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 1.0,
+        "lexical": 0.8022274211389876,
+        "dense": 0.7893175482749939,
+        "score": 0.7957724847069907
+      },
+      {
+        "product_id": "B07HQTV8HV",
+        "product_title": "Apple MacBook Air MJVE2LL/A - 13.3-inch Laptop - Intel Core i5, 4GB RAM, 128GB SSD (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.828826696261396,
+        "dense": 0.7615092396736145,
+        "score": 0.7951679679675052
+      },
+      {
+        "product_id": "B06XWB7DPS",
+        "product_title": "Apple MacBook Air 13.3-Inch Laptop MD760LL/B, 4GB Ram - 128GB SSD - 1.4 GHz Intel i5 Dual Core (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7966593349767785,
+        "dense": 0.7816939949989319,
+        "score": 0.7891766649878552
+      },
+      {
+        "product_id": "B01LZORCUR",
+        "product_title": "(Refurbished) Apple MacBook Air MD760LL/A 13.3-Inch Laptop (Intel Core i5 Dual-Core 1.3GHz up to 2.6GHz, 4GB RAM, 128GB SSD, Wi-Fi, Bluetooth 4.0)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.824138178650799,
+        "dense": 0.7460719347000122,
+        "score": 0.7851050566754056
+      },
+      {
+        "product_id": "B07BLKKDGV",
+        "product_title": "Apple MacBook Air MC965LL/A 13.3-Inch Laptop - 128 GB SSD, 4 GB RAM, 1.7 GHz Intel Core i5 Dual Core Processor, Mac OS X (, Good Condition)(Refurbished)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.78657274813371,
+        "dense": 0.7819274067878723,
+        "score": 0.7842500774607912
+      },
+      {
+        "product_id": "B01N0RQ0CX",
+        "product_title": "Apple MacBook Air MMGF2LL/A 13.3-Inch Laptop (5th Gen Intel Core i5 1.6 GHz, 8 GB LPDDR3, 128 GB) (Renewed)",
+        "internal_stock": 0.0,
+        "partner_available": 1.0,
+        "lexical": 0.7843360333294147,
+        "dense": 0.7834917902946472,
+        "score": 0.783913911812031
+      }
+    ],
+    "top_internal": [
+      {
+        "product_id": "B07JWCC8YG",
+        "product_title": "Apple MacBook Air MJVE2LL/A Intel Core i5-5250U X2 1.6GHz 4GB 256GB, Silver (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.8330804932595626,
+        "dense": 0.8121274709701538,
+        "score": 0.8226039821148582
+      },
+      {
+        "product_id": "B078WH4KPY",
+        "product_title": "Apple MacBook Air 13-inch Laptop 1.6GHz Core i5, MJVE2LL/A, 4GB RAM, 256GB SSD (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.8199552961405214,
+        "dense": 0.792755126953125,
+        "score": 0.8063552115468232
+      },
+      {
+        "product_id": "B07211W6X2",
+        "product_title": "Apple 13\" MacBook Air Core i5 CPU, 8GB RAM (2017 Model 128GB)",
+        "internal_stock": 1.0,
+        "partner_available": 1.0,
+        "lexical": 0.7859550413731706,
+        "dense": 0.8170031309127808,
+        "score": 0.8014790861429757
+      },
+      {
+        "product_id": "B07BGFTQ4Z",
+        "product_title": "Apple MacBook Air MJVE2LL/A 13-inch Laptop (1.6GHz Core i5,8GB RAM,128GB SSD) (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 1.0,
+        "lexical": 0.8209396182468379,
+        "dense": 0.7723132967948914,
+        "score": 0.7966264575208646
+      },
+      {
+        "product_id": "B078H42W49",
+        "product_title": "2017 Apple MacBook Air with 1.8GHz Intel Core i5 (13-inch, 8GB RAM, 128GB SSD Storage) (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 1.0,
+        "lexical": 0.8022274211389876,
+        "dense": 0.7893175482749939,
+        "score": 0.7957724847069907
+      },
+      {
+        "product_id": "B07HQTV8HV",
+        "product_title": "Apple MacBook Air MJVE2LL/A - 13.3-inch Laptop - Intel Core i5, 4GB RAM, 128GB SSD (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.828826696261396,
+        "dense": 0.7615092396736145,
+        "score": 0.7951679679675052
+      },
+      {
+        "product_id": "B06XWB7DPS",
+        "product_title": "Apple MacBook Air 13.3-Inch Laptop MD760LL/B, 4GB Ram - 128GB SSD - 1.4 GHz Intel i5 Dual Core (Renewed)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.7966593349767785,
+        "dense": 0.7816939949989319,
+        "score": 0.7891766649878552
+      },
+      {
+        "product_id": "B01LZORCUR",
+        "product_title": "(Refurbished) Apple MacBook Air MD760LL/A 13.3-Inch Laptop (Intel Core i5 Dual-Core 1.3GHz up to 2.6GHz, 4GB RAM, 128GB SSD, Wi-Fi, Bluetooth 4.0)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.824138178650799,
+        "dense": 0.7460719347000122,
+        "score": 0.7851050566754056
+      },
+      {
+        "product_id": "B07BLKKDGV",
+        "product_title": "Apple MacBook Air MC965LL/A 13.3-Inch Laptop - 128 GB SSD, 4 GB RAM, 1.7 GHz Intel Core i5 Dual Core Processor, Mac OS X (, Good Condition)(Refurbished)",
+        "internal_stock": 1.0,
+        "partner_available": 0.0,
+        "lexical": 0.78657274813371,
+        "dense": 0.7819274067878723,
+        "score": 0.7842500774607912
+      },
+      {
+        "product_id": "B07V1PHM66",
+        "product_title": "Apple MacBook Air (13-inch, 8GB RAM, 128GB Storage, 1.6GHz Intel Core i5) - Gold (Previous Model)",
+        "internal_stock": 1.0,
+        "partner_available": 1.0,
+        "lexical": 0.8168272592989699,
+        "dense": 0.7470619678497314,
+        "score": 0.7819446135743506
+      }
+    ],
+    "results": {
+      "baseline": {
+        "triggered": false,
+        "decision_trace": {
+          "selected_action": "baseline_internal_retrieval",
+          "explanation": [
+            "Products ranked using hybrid_minilm retrieval.",
+            "Only internal inventory was searched.",
+            "No adaptive orchestration was used."
+          ]
+        },
+        "results": [
+          {
+            "product_id": "B07JWCC8YG",
+            "product_title": "Apple MacBook Air MJVE2LL/A Intel Core i5-5250U X2 1.6GHz 4GB 256GB, Silver (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "",
+            "category": "laptop",
+            "price": 77525.0,
+            "source": "internal",
+            "score": 0.8226039821148582,
+            "final_price": 77525.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B078WH4KPY",
+            "product_title": "Apple MacBook Air 13-inch Laptop 1.6GHz Core i5, MJVE2LL/A, 4GB RAM, 256GB SSD (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Silver",
+            "category": "laptop",
+            "price": 47034.0,
+            "source": "internal",
+            "score": 0.8063552115468232,
+            "final_price": 47034.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B07211W6X2",
+            "product_title": "Apple 13\" MacBook Air Core i5 CPU, 8GB RAM (2017 Model 128GB)",
+            "product_brand": "Apple",
+            "product_color": "Silver",
+            "category": "laptop",
+            "price": 126979.0,
+            "source": "internal",
+            "score": 0.8014790861429757,
+            "final_price": 126979.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B07BGFTQ4Z",
+            "product_title": "Apple MacBook Air MJVE2LL/A 13-inch Laptop (1.6GHz Core i5,8GB RAM,128GB SSD) (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "",
+            "category": "laptop",
+            "price": 71977.0,
+            "source": "internal",
+            "score": 0.7966264575208646,
+            "final_price": 71977.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B078H42W49",
+            "product_title": "2017 Apple MacBook Air with 1.8GHz Intel Core i5 (13-inch, 8GB RAM, 128GB SSD Storage) (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Silver",
+            "category": "laptop",
+            "price": 42482.0,
+            "source": "internal",
+            "score": 0.7957724847069907,
+            "final_price": 42482.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          }
+        ]
+      },
+      "optimized": {
+        "triggered": false,
+        "decision_trace": {
+          "selected_action": "optimized_internal_retrieval",
+          "explanation": [
+            "Query processed using optimized relevance.",
+            "Relevance-diversity reranking was applied.",
+            "Only internal inventory was searched.",
+            "No adaptive stockout orchestration was used."
+          ]
+        },
+        "results": [
+          {
+            "product_id": "B07JWCC8YG",
+            "product_title": "Apple MacBook Air MJVE2LL/A Intel Core i5-5250U X2 1.6GHz 4GB 256GB, Silver (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "",
+            "category": "laptop",
+            "price": 77525.0,
+            "source": "internal",
+            "score": 0.8226039821148582,
+            "final_price": 77525.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B078WH4KPY",
+            "product_title": "Apple MacBook Air 13-inch Laptop 1.6GHz Core i5, MJVE2LL/A, 4GB RAM, 256GB SSD (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Silver",
+            "category": "laptop",
+            "price": 47034.0,
+            "source": "internal",
+            "score": 0.8063552115468232,
+            "final_price": 47034.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B07211W6X2",
+            "product_title": "Apple 13\" MacBook Air Core i5 CPU, 8GB RAM (2017 Model 128GB)",
+            "product_brand": "Apple",
+            "product_color": "Silver",
+            "category": "laptop",
+            "price": 126979.0,
+            "source": "internal",
+            "score": 0.8014790861429757,
+            "final_price": 126979.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B07BGFTQ4Z",
+            "product_title": "Apple MacBook Air MJVE2LL/A 13-inch Laptop (1.6GHz Core i5,8GB RAM,128GB SSD) (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "",
+            "category": "laptop",
+            "price": 71977.0,
+            "source": "internal",
+            "score": 0.7966264575208646,
+            "final_price": 71977.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B078H42W49",
+            "product_title": "2017 Apple MacBook Air with 1.8GHz Intel Core i5 (13-inch, 8GB RAM, 128GB SSD Storage) (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Silver",
+            "category": "laptop",
+            "price": 42482.0,
+            "source": "internal",
+            "score": 0.7957724847069907,
+            "final_price": 42482.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          }
+        ]
+      },
+      "orchestrated": {
+        "triggered": false,
+        "decision_trace": {
+          "policy": "calibrated",
+          "best_product_id": "B07JWCC8YG",
+          "best_product_title": "Apple MacBook Air MJVE2LL/A Intel Core i5-5250U X2 1.6GHz 4GB 256GB, Silver (Renewed)",
+          "internal_available": true,
+          "partner_exact_available": false,
+          "partner_route_feasible": false,
+          "selected_action": "internal_fulfillment",
+          "explanation": [
+            "Ranked catalog candidates without target or relevance labels.",
+            "Applied route-specific budget and partner delivery constraints.",
+            "Compared feasible fulfillment routes using calibrated."
+          ],
+          "selected_partner_count": 0
+        },
+        "results": [
+          {
+            "product_id": "B07JWCC8YG",
+            "product_title": "Apple MacBook Air MJVE2LL/A Intel Core i5-5250U X2 1.6GHz 4GB 256GB, Silver (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "",
+            "category": "laptop",
+            "price": 77525.0,
+            "source": "internal",
+            "score": 0.8226039821148582,
+            "final_price": 77525.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B078WH4KPY",
+            "product_title": "Apple MacBook Air 13-inch Laptop 1.6GHz Core i5, MJVE2LL/A, 4GB RAM, 256GB SSD (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Silver",
+            "category": "laptop",
+            "price": 47034.0,
+            "source": "internal",
+            "score": 0.8063552115468232,
+            "final_price": 47034.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B07211W6X2",
+            "product_title": "Apple 13\" MacBook Air Core i5 CPU, 8GB RAM (2017 Model 128GB)",
+            "product_brand": "Apple",
+            "product_color": "Silver",
+            "category": "laptop",
+            "price": 126979.0,
+            "source": "internal",
+            "score": 0.8014790861429757,
+            "final_price": 126979.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B07BGFTQ4Z",
+            "product_title": "Apple MacBook Air MJVE2LL/A 13-inch Laptop (1.6GHz Core i5,8GB RAM,128GB SSD) (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "",
+            "category": "laptop",
+            "price": 71977.0,
+            "source": "internal",
+            "score": 0.7966264575208646,
+            "final_price": 71977.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          },
+          {
+            "product_id": "B078H42W49",
+            "product_title": "2017 Apple MacBook Air with 1.8GHz Intel Core i5 (13-inch, 8GB RAM, 128GB SSD Storage) (Renewed)",
+            "product_brand": "Apple",
+            "product_color": "Silver",
+            "category": "laptop",
+            "price": 42482.0,
+            "source": "internal",
+            "score": 0.7957724847069907,
+            "final_price": 42482.0,
+            "partner_delivery_days": null,
+            "constraint_match": 0
+          }
+        ]
+      }
+    }
+  }
+]
