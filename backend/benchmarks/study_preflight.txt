@@ -1,0 +1,54 @@
+Study preflight (synthetic only)
+
+The selected configuration from Phase 4 is Hybrid MiniLM with calibrated routing,
+price .02, delivery 0, handoff .02, on the frozen expanded catalog. The hosted
+API still uses the previous default catalog and policy. This preflight injects the
+research configuration into the existing API in-process, with a disposable SQLite
+database. It never writes to the live participant response database and never
+starts or changes the hosted service.
+
+Run from backend, with the existing virtual environment and expanded data:
+python benchmarks/preflight_study.py --data-dir data/expanded --output-dir data/expanded/study_preflight
+
+Requires the same local MiniLM weights and optional retrieval dependencies as Phase
+4, plus httpx (backend/tests/requirements.txt). No fallback is used. The script
+verifies the data hashes and the accepted frozen configuration, then checks all
+24 specific scenarios with their existing reference queries and eight general
+tasks (four UI defaults, four relaxed requirements). It verifies stable consent
+and allocation, all three modes, correct category/source/price/rank, server-recorded
+target evaluation, invalid product choice rejection, idempotent submission and
+authenticated export. The existing API receives only the query/category for search
+ranking, not the hidden target. The run writes scenario checks, general diagnostics
+and a JSON gate; exit 2 indicates scenario or query range issues.
+These synthetic ratings are test fixtures, not survey data. No raw participant
+submission CSV is saved.
+
+Development smoke check:
+python benchmarks/preflight_study.py --data-dir data/expanded --output-dir data/expanded/study_preflight_smoke --smoke-bm25
+
+The smoke mode uses BM25 with the frozen Hybrid MiniLM weights to exercise API
+plumbing, not to choose or validate a BM25 policy. All 32 isolated sessions and
+96 mode checks completed, with successful submissions/export and no contamination
+of main-study responses. All 24 specific target IDs, titles, categories and stock/
+partner flags match the expanded catalog. Two laptop partner-recovery scenarios
+did not recover the assigned target in this BM25 smoke run. The actual selected
+model must be evaluated before deciding whether to revise those scenarios.
+The phone default requirement had only one full internal match and no partner
+full matches in the simulated expanded catalog; top five returned by the smoke
+model did not fully match. Screen-size queries using "to" and a capacity range
+using "to" did not preserve both bounds in the query parser. These issues are
+reported, not silently corrected. Existing frontend tests: 22/22 passed, and
+production frontend build succeeded. No browser-based participant flow or live
+deployment was tested; frontend tests and in-process API checks are separate.
+
+Before recruitment:
+1. Finish the independent catalog audit (two separate reviewers, blinded titles;
+   see calibration_results/catalog_audit/review_protocol.txt).
+2. Execute the Hybrid MiniLM preflight, review scenario and parser diagnostics,
+   correct any remaining defects and rerun. Do not select scenarios based solely
+   on which model wins; retain a predefined allocation rule and report changes.
+3. Freeze the selected configuration, catalog, scenario version and study
+   protocol; isolate new pilot and main responses from previous model versions.
+4. Deploy the selected backend to suitable infrastructure, verify production
+   model identity, persistent storage and actual browser flow, then pilot before
+   recruiting the main study. Obtain necessary institutional approval.
