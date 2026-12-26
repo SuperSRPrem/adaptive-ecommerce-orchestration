@@ -197,6 +197,32 @@ def main():
             "participant_collection_approved":False}
     (args.output_dir/"preflight.json").write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps(report,indent=2))
+    # Diagnose the two observed misses without changing the model, targets or queries.
+    details = []
+    for case in spec:
+        if case["id"] not in ("laptop_partner_recovery_2", "phone_normal_1"):
+            continue
+        q, cat, target = case["reference_query"], case["category"], case["target_product_id"]
+        lexical = engine.retrieval_index.bm25.score(q)
+        dense = engine.retrieval_index.dense.score(q)
+        scores = 0.5 * lexical + 0.5 * dense
+        ranked = engine.products.assign(lexical=lexical, dense=dense, score=scores)
+        ranked = ranked[ranked.category.eq(cat)].sort_values(["score", "product_id"], ascending=[False, True])
+        fields = ["product_id", "product_title", "internal_stock", "partner_available", "lexical", "dense", "score"]
+        target_ranking = ranked.reset_index(drop=True)
+        global_rank = int(target_ranking.index[target_ranking.product_id.eq(target)][0]) + 1
+        item = ranked[ranked.product_id.eq(target)].iloc[0][fields].to_dict()
+        internal = ranked[ranked.internal_stock.eq(1)].reset_index(drop=True)
+        internal_rank = int(internal.index[internal.product_id.eq(target)][0]) + 1 if target in set(internal.product_id) else None
+        results = {}
+        for mode in MODES:
+            result = engine.search(q, mode, category=cat, search_type="specific", k=5)
+            results[mode] = {"triggered":result["orchestration_triggered"], "decision_trace":result["decision_trace"], "results":result["results"]}
+        details.append(dict(case=case["id"], query=q, target=item, category_rank=global_rank,
+                            internal_rank=internal_rank, top_category=ranked.head(10)[fields].to_dict("records"),
+                            top_internal=internal.head(10)[fields].to_dict("records"), results=results))
+    (args.output_dir/"miss_diagnostics.json").write_text(json.dumps(details, indent=2)+"\n")
+    print("MISS_DIAGNOSTICS", json.dumps(details), flush=True)
     if blockers or report["query_range_issues"]: sys.exit(2)
 
 
