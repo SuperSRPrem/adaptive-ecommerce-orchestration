@@ -11,6 +11,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from study_configuration import build_study_engine, MINILM_REVISION, resolve_model_snapshot
 from retrieval import MINILM_MODEL
+from study_database import StudyDatabase, remote_url
 
 
 class StudyConfigurationTests(unittest.TestCase):
@@ -76,6 +77,14 @@ class StudyConfigurationTests(unittest.TestCase):
             conn.execute("CREATE TABLE experiment_submissions (id INTEGER)")
         with self.assertRaisesRegex(RuntimeError, "new study database"):
             self.build()
+
+    def test_invalid_remote_configuration(self):
+        with self.assertRaisesRegex(RuntimeError, "Unset EXPERIMENT_DB_PATH"):
+            self.build({**self.env, "EXPERIMENT_DATABASE_URL": "postgresql://example.invalid/study"})
+        with self.assertRaisesRegex(RuntimeError, "PostgreSQL URL"):
+            StudyDatabase(url="https://example.invalid/study")
+        self.assertIsNone(remote_url({}))
+        self.factory.assert_not_called()
 
     def test_reject_wrong_hash_or_default_database(self):
         with self.assertRaisesRegex(RuntimeError, "separate database"):

@@ -35,9 +35,9 @@ class PostgresStudyTests(study_tests.StudyTests):
         self.database = StudyDatabase(url=self.url)
         bind_database(self.database, {"model": "test"})
         self.store = ExperimentStore(database_url=self.url)
-        p = patch.object(study_tests.api, "store", self.store)
-        p.start()
-        self.addCleanup(p.stop)
+        self.patcher.stop()
+        self.patcher = patch.object(study_tests.api, "store", self.store)
+        self.patcher.start()
 
     def test_concurrent_allocation_and_restart(self):
         scenarios = study_tests.api.scenarios()
@@ -72,6 +72,21 @@ class PostgresStudyTests(study_tests.StudyTests):
             results = list(pool.map(submit, range(8)))
         self.assertTrue(all(r == results[0] for r in results))
         self.assertEqual(self.store.get_summary("3","pilot")["total_submissions"], 1)
+
+    def test_legacy_submission_and_export(self):
+        self.store.upsert_session("legacy-test", True)
+        task = {"session_id":"legacy-test", "scenario_id":"example", "search_type":"specific",
+                "category":"phone","query":"phone","task_number":1}
+        self.assertEqual(self.store.record_task(task)["task_id"], self.store.record_task(task)["task_id"])
+        ratings = {k:4 for k in ("overall_satisfaction", "perceived_relevance", "ease_of_finding",
+             "perceived_usefulness", "perceived_diversity", "product_confidence", "purchase_intention",
+             "return_intention", "repeat_purchase_intention")}
+        ratings.update(target_retrieval_outcome="exact",preferred_condition="baseline")
+        payload = {**task,"questionnaire":ratings}
+        self.store.record_submission(payload)
+        self.assertEqual(self.store.get_summary("2","pilot")["total_submissions"],1)
+        with self.assertRaisesRegex(ValueError,"Duplicate submission"):
+            self.store.record_submission(payload)
 
     def test_unversioned_database_rejected(self):
         # This schema is isolated and deliberately remove only the test marker.
