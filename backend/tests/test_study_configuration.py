@@ -23,7 +23,7 @@ class StudyConfigurationTests(unittest.TestCase):
         for name in ("products.csv", "query_products.csv", "scenarios.json"):
             (self.data / name).write_text(name)
         for name in ("api.py", "search_engine.py", "retrieval.py", "orchestration.py",
-                     "evaluator.py", "experiment_store.py", "study_configuration.py"):
+                     "evaluator.py", "experiment_store.py", "study_configuration.py", "study_database.py"):
             (self.root / name).write_text(name)
         self.config_dir = self.root / "benchmarks/calibration_results/hybrid_minilm"
         self.config_dir.mkdir(parents=True)

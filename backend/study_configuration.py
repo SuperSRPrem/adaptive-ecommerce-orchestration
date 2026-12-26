@@ -5,7 +5,7 @@ import platform
 import json
 import os
 from pathlib import Path
-import sqlite3
+from study_database import StudyDatabase, remote_url
 
 from orchestration import RoutingWeights
 from search_engine import SearchEngine
@@ -36,16 +36,16 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def bind_database(path, manifest):
+def bind_database(database, manifest):
     """Refuse existing unversioned response databases or mismatched configurations."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(path) as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if not isinstance(database, StudyDatabase):
+        database = StudyDatabase(path=database)
+    with database.connect() as conn:
+        tables = database.tables(conn)
         serialized = json.dumps(manifest, sort_keys=True)
         if "study_configuration" in tables:
             row = conn.execute("SELECT manifest FROM study_configuration WHERE id=1").fetchone()
-            if row is None or row[0] != serialized:
+            if row is None or row["manifest"] != serialized:
                 raise RuntimeError("Study database belongs to a different configuration.")
         elif tables:
             raise RuntimeError("Use a new study database; existing responses must remain separate.")
@@ -58,7 +58,21 @@ def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine
                        model_resolver=resolve_model_snapshot, runtime_resolver=runtime_versions):
     env = os.environ if env is None else env
     selection = env.get("EXPERIMENT_MODEL", "legacy")
+    url = remote_url(env)
     if selection == "legacy":
+        if url:
+            # Legacy remains a separate configuration, never writes into a
+            # calibrated study database. Useful for isolated deployment tests.
+            manifest = {"model": "legacy", "storage": "postgresql",
+                        "catalog_sha256": sha256(backend / "data/products.csv"),
+                        "scenario_sha256": sha256(backend / "data/scenarios.json"),
+                        "backend_sha256": {name: sha256(backend / name) for name in
+                            ("api.py", "search_engine.py", "retrieval.py", "orchestration.py",
+                             "evaluator.py", "experiment_store.py", "study_configuration.py",
+                             "study_database.py")}}
+            engine = engine_factory()
+            bind_database(StudyDatabase(url=url), manifest)
+            return engine, manifest
         return engine_factory(), None
     if selection != "hybrid_minilm":
         raise RuntimeError("EXPERIMENT_MODEL must be legacy or hybrid_minilm.")
@@ -73,29 +87,34 @@ def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine
     for file, key in (("products.csv", "catalog_sha256"), ("query_products.csv", "labels_sha256")):
         if sha256(data / file) != config[key]:
             raise RuntimeError(f"Frozen dataset hash mismatch: {file}")
-    db_setting = env.get("EXPERIMENT_DB_PATH")
-    if not db_setting or not Path(db_setting).is_absolute():
-        raise RuntimeError("Calibrated mode requires an explicit absolute EXPERIMENT_DB_PATH.")
-    db_path = Path(db_setting).resolve()
-    if db_path == (backend / "data/experiments.db").resolve():
-        raise RuntimeError("Calibrated mode must use a separate database.")
+    if url:
+        database = StudyDatabase(url=url)
+    else:
+        db_setting = env.get("EXPERIMENT_DB_PATH")
+        if not db_setting or not Path(db_setting).is_absolute():
+            raise RuntimeError("Calibrated mode requires an explicit absolute EXPERIMENT_DB_PATH or EXPERIMENT_DATABASE_URL.")
+        db_path = Path(db_setting).resolve()
+        if db_path == (backend / "data/experiments.db").resolve():
+            raise RuntimeError("Calibrated mode must use a separate database.")
+        database = StudyDatabase(path=db_path)
     # Resolve the exact cached snapshot, not a mutable main-branch model reference.
     model_path = model_resolver()
     manifest = {
         "embedding_model": MINILM_MODEL, "embedding_model_revision": MINILM_REVISION,
         "runtime_versions": runtime_resolver(),
         "model": selection, "candidate": config["candidate"], "weights": config["weights"],
+        "storage": "postgresql" if url else "sqlite",
         "catalog_sha256": config["catalog_sha256"], "labels_sha256": config["labels_sha256"],
         "calibration_config_sha256": sha256(config_path),
         "scenario_sha256": sha256(backend / "data/scenarios.json"),
         "backend_sha256": {name: sha256(backend / name) for name in
                            ("api.py", "search_engine.py", "retrieval.py", "orchestration.py",
-                            "evaluator.py", "experiment_store.py", "study_configuration.py")},
+                            "evaluator.py", "experiment_store.py", "study_configuration.py", "study_database.py")},
     }
     # Model initialization must succeed; never silently use another model.
     engine = engine_factory(str(data / "products.csv"), retrieval_model=selection,
                             orchestration_policy="calibrated",
                             routing_weights=RoutingWeights(**config["weights"]),
                             embedding_model=str(model_path), local_files_only=True)
-    bind_database(db_path, manifest)
+    bind_database(database, manifest)
     return engine, manifest

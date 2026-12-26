@@ -2,7 +2,7 @@ import csv
 import io
 import json
 import os
-import sqlite3
+from study_database import StudyDatabase, remote_url
 import random
 from itertools import permutations
 from collections import Counter
@@ -18,9 +18,17 @@ GROUPS = ("normal", "partner_recovery", "substitute_only", "general")
 
 
 class ExperimentStore:
-    """SQLite-backed persistence store for human-evaluation experiment sessions, tasks, and questionnaires."""
+    """Transactional persistence for human-evaluation sessions, tasks and questionnaires."""
 
-    def __init__(self, db_path: Optional[str] = None):
+    def __init__(self, db_path: Optional[str] = None, *, database_url: Optional[str] = None):
+        if db_path is not None and database_url is not None:
+            raise RuntimeError("Specify either a database path or URL, not both.")
+        url = database_url if database_url is not None else remote_url(os.environ) if db_path is None else None
+        if url:
+            self.db_path = None
+            self.database = StudyDatabase(url=url)
+            self._init_db()
+            return
         if db_path is None:
             self.db_path = os.path.abspath(os.environ.get("EXPERIMENT_DB_PATH") or DEFAULT_DB_PATH)
         elif not os.path.isabs(db_path):
@@ -31,13 +39,11 @@ class ExperimentStore:
         else:
             self.db_path = db_path
 
-        os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+        self.database = StudyDatabase(path=self.db_path)
         self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        return conn
+    def _connect(self):
+        return self.database.connect()
 
     def _init_db(self) -> None:
         with self._connect() as conn:
@@ -117,7 +123,6 @@ class ExperimentStore:
     def allocate_session(self, session_id, scenarios, phase):
         """Balance assignments within phase, keeping assignments stable on retries."""
         with self._connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
             row = conn.execute("SELECT * FROM study_allocations WHERE session_id=?", (session_id,)).fetchone()
             if row:
                 return self._allocation(row)
@@ -231,14 +236,13 @@ class ExperimentStore:
         evaluations_by_mode = payload.get("evaluations_by_mode", {})
 
         with self._connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
             session = conn.execute("SELECT consent_given, status FROM experiment_sessions WHERE session_id = ?", (session_id,)).fetchone()
             if session is None or not session["consent_given"]:
                 raise ValueError("Consent must be recorded before logging a task.")
             if session["status"] == "completed":
                 raise ValueError("This session has already been completed.")
             if payload.get("server_numbered"):
-                payload = {**payload, "task_number": conn.execute("SELECT COALESCE(MAX(task_number),0)+1 FROM experiment_tasks WHERE session_id=?", (session_id,)).fetchone()[0]}
+                payload = {**payload, "task_number": conn.execute("SELECT COALESCE(MAX(task_number),0)+1 AS next_task FROM experiment_tasks WHERE session_id=?", (session_id,)).fetchone()["next_task"]}
             existing = conn.execute("SELECT id, scenario_id, query, created_at FROM experiment_tasks WHERE session_id = ? AND task_number = ? ORDER BY id LIMIT 1", (session_id, int(payload.get("task_number", 1)))).fetchone()
             if existing is not None:
                 if existing["scenario_id"] != payload["scenario_id"] or existing["query"] != payload["query"]:
@@ -262,7 +266,7 @@ class ExperimentStore:
                     optimized_eval_json,
                     orchestrated_eval_json,
                     created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
                 """,
                 (
                     session_id,
@@ -282,7 +286,7 @@ class ExperimentStore:
                     now,
                 ),
             )
-            task_id = cursor.lastrowid
+            task_id = cursor.fetchone()["id"]
 
             task_count = conn.execute(
                 "SELECT COUNT(*) AS cnt FROM experiment_tasks WHERE session_id = ?",
@@ -311,7 +315,6 @@ class ExperimentStore:
         session_id = payload["session_id"]
         now = self._now_iso()
         with self._connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
             allocation = conn.execute("SELECT * FROM study_allocations WHERE session_id=?", (session_id,)).fetchone()
             if not allocation:
                 raise ValueError("Consent must be recorded before submitting.")
@@ -321,7 +324,7 @@ class ExperimentStore:
             task = conn.execute("SELECT * FROM experiment_tasks WHERE session_id=? AND id=?", (session_id, payload["task_id"])).fetchone()
             if not task:
                 raise ValueError("No matching recorded search task.")
-            latest = conn.execute("SELECT MAX(id) FROM experiment_tasks WHERE session_id=?", (session_id,)).fetchone()[0]
+            latest = conn.execute("SELECT MAX(id) AS latest FROM experiment_tasks WHERE session_id=?", (session_id,)).fetchone()["latest"]
             if task["id"] != latest:
                 raise ValueError("Please rate the most recent search results.")
             ratings = payload["questionnaire"]["condition_ratings"]
@@ -356,12 +359,13 @@ class ExperimentStore:
                 overall_satisfaction,perceived_relevance,ease_of_finding,perceived_usefulness,
                 perceived_diversity,product_confidence,purchase_intention,return_intention,repeat_purchase_intention,
                 target_retrieval_outcome,preferred_condition,condition_ratings_json,comments,submitted_at
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING submission_id""",
                 (session_id,task["search_type"],task["scenario_id"],task["category"],task["query"],task["hidden_target_json"],
                  task["assignment_json"],json.dumps(results),json.dumps(evaluations),json.dumps([{"task_id":task["id"]}]),
                  0,0,0,0,0,0,0,0,0,"",q["preferred_condition"],json.dumps(meta),q.get("comments",""),now))
+            submission_id = cursor.fetchone()["submission_id"]
             conn.execute("UPDATE experiment_sessions SET completed_at=?, updated_at=?, status='completed' WHERE session_id=?", (now, now, session_id))
-            return {"status":"recorded","session_id":session_id,"submission_id":cursor.lastrowid,"recorded_at":now}
+            return {"status":"recorded","session_id":session_id,"submission_id":submission_id,"recorded_at":now}
 
     def _filtered_records(self, version=None, phase=None):
         with self._connect() as conn:
@@ -388,7 +392,6 @@ class ExperimentStore:
         session_id = str(payload["session_id"])
 
         with self._connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
             session = conn.execute("SELECT consent_given FROM experiment_sessions WHERE session_id = ?", (session_id,)).fetchone()
             if session is None or not session["consent_given"]:
                 raise ValueError("Consent must be recorded before submitting feedback.")
@@ -429,7 +432,7 @@ class ExperimentStore:
                     condition_ratings_json,
                     comments,
                     submitted_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING submission_id
                 """,
                 (
                     session_id,
@@ -458,7 +461,7 @@ class ExperimentStore:
                     now,
                 ),
             )
-            submission_id = cursor.lastrowid
+            submission_id = cursor.fetchone()["submission_id"]
 
             conn.execute(
                 """
@@ -470,7 +473,8 @@ class ExperimentStore:
                     updated_at = excluded.updated_at,
                     completed_at = excluded.completed_at,
                     status = 'completed',
-                    tasks_completed = MAX(experiment_sessions.tasks_completed, excluded.tasks_completed)
+                    tasks_completed = CASE WHEN experiment_sessions.tasks_completed > excluded.tasks_completed
+                        THEN experiment_sessions.tasks_completed ELSE excluded.tasks_completed END
                 """,
                 (
                     session_id,

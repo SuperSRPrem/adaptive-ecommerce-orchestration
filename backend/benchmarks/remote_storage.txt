@@ -1,0 +1,27 @@
+Independent study deployment: PostgreSQL storage
+
+The original local SQLite mode remains the default. To use durable PostgreSQL
+storage (including Neon), install backend/requirements-storage.txt in the
+backend runtime. Create a dedicated, empty private database for this study.
+Set EXPERIMENT_DATABASE_URL to its PostgreSQL connection URL on the backend
+host only. Do not set EXPERIMENT_DB_PATH simultaneously. Do not put the URL
+in Git, frontend VITE_* variables or participant exports.
+
+The same session allocation, server-recorded tasks, questionnaire JSON and
+CSV export are used by both backends. PostgreSQL transactions use a
+transaction-scoped advisory lock so concurrent requests cannot allocate
+unbalanced groups or duplicate submissions. The database configuration
+manifest prevents legacy/calibrated data from being combined. The
+researcher token is still required to read summaries and exports.
+
+For the frozen study use EXPERIMENT_MODEL=hybrid_minilm and the original
+frozen catalog, snapshot and runtime setup in study_preflight.txt. Start
+in pilot phase and do not recruit until the final scenario findings and
+independent audit/approval are addressed. Verify actual storage persistence
+and calibrated health on the host. A legacy deployment for UI checks must
+use a separate database, never the calibrated study database.
+
+For local testing, leave EXPERIMENT_DATABASE_URL unset and use SQLite.
+For PostgreSQL integration tests set TEST_POSTGRES_URL to a dedicated
+disposable database; each test creates and removes its own isolated schema.
+Do not point the test suite at a participant database.
