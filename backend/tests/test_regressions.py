@@ -37,6 +37,28 @@ class SearchRegressions(unittest.TestCase):
         self.assertNotIn("brand", engine.parse_query("watch with storage"))
         self.assertEqual(engine.parse_query("rose gold watch")["color"], "rose gold")
 
+    def test_measurement_ranges_and_capacity_limits(self):
+        engine = self.engine
+        for query in (
+            "5.5 to 6.7 inch phone", "5.5 inch to 6.7 inch phone",
+            "5.5–6.7 inches phone", "between 5.5 and 6.7 inches",
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(engine.parse_query(query, "phone"),
+                                 {"min_screen_size": 5.5, "max_screen_size": 6.7})
+        for query in ("3 to 4.5 cu ft", "3 cu. ft. - 4.5 cu. ft.",
+                      "between 3 and 4.5 cubic feet"):
+            with self.subTest(query=query):
+                self.assertEqual(engine.parse_query(query, "refrigerator"),
+                                 {"min_capacity_cu_ft": 3, "max_capacity_cu_ft": 4.5})
+        self.assertEqual(engine.parse_query("up to 2.5 cu ft fridge", "refrigerator"),
+                         {"max_capacity_cu_ft": 2.5})
+        self.assertEqual(engine.parse_query("5 cu ft fridge", "refrigerator"),
+                         {"min_capacity_cu_ft": 5})
+        parsed = engine.parse_query("phone between Rs 20000 and Rs 60000 with 5.5 to 6.7 inch", "phone")
+        self.assertEqual(parsed, {"min_price": 20000, "max_price": 60000,
+                                  "min_screen_size": 5.5, "max_screen_size": 6.7})
+
     def test_attribute_extraction(self):
         for text in [
             '16GB RAM 512GB SSD 15.6-inch',

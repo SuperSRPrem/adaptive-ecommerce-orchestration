@@ -561,14 +561,14 @@ test('Category defaults and submitted specifications match on first render, rese
   const { SPEC_OPTIONS, getDefaults, buildTarget } = await import('../src/data/specifications.js');
   const expected = {
     laptop: { min_price: 40000, max_price: 80000, min_ram_gb: 16, min_storage_gb: 512, min_screen_size: 15, max_screen_size: 17.5 },
-    phone: { min_price: 20000, max_price: 60000, min_ram_gb: 8, min_storage_gb: 128, min_screen_size: 5.5, max_screen_size: 6.7 },
+    phone: { min_price: 20000, max_price: 60000, min_ram_gb: 4, min_storage_gb: 64, min_screen_size: 5.5, max_screen_size: 6.7 },
     watch: { min_price: 5000, max_price: 35000, feature: 'gps' },
     refrigerator: { min_price: 25000, max_price: 80000, min_capacity_cu_ft: 3, max_capacity_cu_ft: 4.5 },
   };
   for (const category of Object.keys(expected)) {
     const defaults = getDefaults(category);
     const target = buildTarget(category, defaults);
-    assert.deepEqual(target, { category, ...expected[category], color: 'black', brand: null });
+    assert.deepEqual(target, { category, ...expected[category], color: category === 'phone' ? null : 'black', brand: null });
     assert.deepEqual(buildTarget(category, getDefaults(category, target)), target);
     const cfg = SPEC_OPTIONS[category];
     const unrestricted = buildTarget(category, {

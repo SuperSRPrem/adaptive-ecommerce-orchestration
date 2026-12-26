@@ -24,8 +24,8 @@ from search_engine import SearchEngine
 
 # Four UI default configurations and four less restrictive alternatives.
 GENERAL_TASKS = [
-    ("phone_default", "black phone between Rs 20000 and Rs 60000 8GB RAM 128GB storage 5.5 to 6.7 inch",
-     dict(category="phone", min_price=20000,max_price=60000,min_ram_gb=8,min_storage_gb=128,min_screen_size=5.5,max_screen_size=6.7,color="black")),
+    ("phone_default", "phone between Rs 20000 and Rs 60000 at least 4GB RAM at least 64GB storage 5.5 to 6.7 inch",
+     dict(category="phone", min_price=20000,max_price=60000,min_ram_gb=4,min_storage_gb=64,min_screen_size=5.5,max_screen_size=6.7)),
     ("laptop_default", "black laptop between Rs 40000 and Rs 80000 16GB RAM 512GB storage 15 to 17.5 inch",
      dict(category="laptop",min_price=40000,max_price=80000,min_ram_gb=16,min_storage_gb=512,min_screen_size=15,max_screen_size=17.5,color="black")),
     ("watch_default","black GPS watch between Rs 5000 and Rs 35000",
@@ -99,6 +99,7 @@ def main():
     # written to any live, default or user-specified study database.
     with tempfile.TemporaryDirectory(prefix="study-preflight-") as temp, patch.dict(os.environ,{
         "EXPERIMENT_DB_PATH":str(Path(temp)/"synthetic.db"),"EXPERIMENT_PHASE":"pilot",
+        "EXPERIMENT_MODEL":"legacy",
         "RESEARCHER_ACCESS_TOKEN":"preflight-test-token"}):
         import api
         store=ExperimentStore(str(Path(temp)/"synthetic.db"))

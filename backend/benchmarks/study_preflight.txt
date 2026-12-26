@@ -52,3 +52,39 @@ Before recruitment:
 4. Deploy the selected backend to suitable infrastructure, verify production
    model identity, persistent storage and actual browser flow, then pilot before
    recruiting the main study. Obtain necessary institutional approval.
+
+Follow-up readiness fixes
+
+Measurement ranges support natural-language "to", dash-separated ranges, and
+"between ... and" with explicit units. Compact refrigerator upper limits are
+parsed as maximum capacity. Existing single-capacity minimum semantics remain.
+The default phone requirements now use 4GB+ RAM, 64GB+ storage, any colour,
+with the original price and screen bounds. In the expanded simulated catalog,
+the original defaults matched 1 internal and 0 partner products; the revised
+defaults matched 20 internal and 5 partner products. All three search modes
+returned a full match in the BM25 integration smoke test. The previous smoke
+results remain in study_preflight_results; corrected outputs are stored separately
+in study_preflight_results_after_fixes. Two laptop recovery misses remain in BM25;
+this is not evidence of a defect in Hybrid MiniLM and no scenario has been removed
+or altered.
+
+The backend now has an opt-in selected-model startup configuration. It is off
+by default; the existing hosting configuration continues to use the legacy
+model and original catalog. After the full Hybrid MiniLM preflight and required
+human review, set on the backend host, not the frontend:
+  EXPERIMENT_MODEL=hybrid_minilm
+  EXPERIMENT_DATA_DIR=<absolute directory containing frozen products.csv and query_products.csv>
+  EXPERIMENT_DB_PATH=<absolute path on persistent storage to a NEW study database>
+  EXPERIMENT_PHASE=pilot
+
+Keep RESEARCHER_ACCESS_TOKEN private. Install requirements-retrieval.txt and
+provide the local all-MiniLM-L6-v2 model cache before startup. Record the exact
+model revision and software versions when deployment is finalized. The startup
+checks the chosen configuration, verifies both data hashes, does not silently
+fall back, and binds the new database to the model/catalog/scenario/backend
+fingerprint. Existing unversioned databases or changed fingerprints are rejected.
+The /health response includes the manifest only in calibrated mode. Keep this
+database and the manifest with the study exports; no actual participant records
+are committed. Do not collect main-study responses until the pilot has passed and
+the protocol is approved. A model/configuration change requires a separate
+database and study version interpretation.

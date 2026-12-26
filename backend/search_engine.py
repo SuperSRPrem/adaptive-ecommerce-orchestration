@@ -195,17 +195,39 @@ class SearchEngine:
             ):
                 constraints["min_" + key] = constraints.pop(key)
 
-        screen_range = re.search(
-            r'(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)\s*-?\s*(?:inches|inch|")',
-            q,
-        )
+        # A range belongs to its explicit measurement unit, not to the budget.
+        # Support both a single trailing unit and a unit on each endpoint.
+        measurement = r"(?<![\w.,])(?P<low>\d+(?:\.\d+)?)"
+        upper = r"(?P<high>\d+(?:\.\d+)?)"
+        screen_unit = r'(?:inches\b|inch\b|")'
+        capacity_unit = r"(?:cu\.?\s*ft\b\.?|cubic\s*(?:foot|feet)\b)"
+
+        def measurement_range(unit):
+            endpoints = rf"{measurement}\s*(?:-?\s*{unit}\s*)?"
+            tail = rf"{upper}\s*-?\s*{unit}"
+            return re.search(rf"{endpoints}(?:[-–—]|\bto\b)\s*{tail}", q) or re.search(
+                rf"\bbetween\s+{endpoints}\band\b\s*{tail}", q
+            )
+
+        screen_range = measurement_range(screen_unit)
         if screen_range:
             constraints.pop("screen_inches", None)
-            constraints["min_screen_size"] = float(screen_range.group(1))
-            constraints["max_screen_size"] = float(screen_range.group(2))
+            constraints["min_screen_size"] = float(screen_range.group("low"))
+            constraints["max_screen_size"] = float(screen_range.group("high"))
 
-        if "capacity_cu_ft" in attrs:
-            constraints["min_capacity_cu_ft"] = attrs["capacity_cu_ft"]
+        capacity_range = measurement_range(capacity_unit)
+        if capacity_range:
+            constraints["min_capacity_cu_ft"] = float(capacity_range.group("low"))
+            constraints["max_capacity_cu_ft"] = float(capacity_range.group("high"))
+        else:
+            capacity_max = re.search(
+                rf"\b(?:up\s+to|at\s+most|under|below|max(?:imum)?)\s+"
+                rf"(\d+(?:\.\d+)?)\s*{capacity_unit}", q
+            )
+            if capacity_max:
+                constraints["max_capacity_cu_ft"] = float(capacity_max.group(1))
+            elif "capacity_cu_ft" in attrs:
+                constraints["min_capacity_cu_ft"] = attrs["capacity_cu_ft"]
 
         if category == "watch" or (category is None and re.search(r"\b(?:watch|smartwatch)\b", q)):
             for feature in ("heart rate", "gps", "waterproof", "touchscreen"):

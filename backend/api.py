@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from search_engine import SearchEngine
+from study_configuration import build_study_engine
 from evaluator import Evaluator
 from experiment_store import ExperimentStore
 
@@ -41,7 +41,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SCENARIOS_PATH = os.path.join(BASE_DIR, "data", "scenarios.json")
 RESULTS_DIR = os.path.join(BASE_DIR, "results")
 
-engine = SearchEngine()
+engine, STUDY_CONFIGURATION = build_study_engine()
 evaluator = Evaluator(engine)
 store = ExperimentStore()
 STUDY_PHASE = os.environ.get("EXPERIMENT_PHASE", "pilot")
@@ -169,7 +169,8 @@ def health():
         "status": "ok",
         "products": len(
             engine.products
-        )
+        ),
+        **({"study_configuration": STUDY_CONFIGURATION} if STUDY_CONFIGURATION is not None else {})
     }
 
 @app.get("/scenarios")
