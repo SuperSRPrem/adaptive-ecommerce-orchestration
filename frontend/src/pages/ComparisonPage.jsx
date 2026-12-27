@@ -200,9 +200,6 @@ export default function ComparisonPage() {
           <div className="font-bold text-slate-900 text-sm">
             Select a purchase decision for each system
           </div>
-          <p className="text-xs text-slate-500">
-            No real purchase will be made.
-          </p>
         </div>
 
         <button

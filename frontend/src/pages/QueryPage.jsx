@@ -78,7 +78,7 @@ export default function QueryPage() {
         sessionId={session.sessionId}
         stageKey="query"
         title="What to do"
-        message="Type the search you would normally use to find your assigned shopping task. Do not include personal information."
+        message="Search for the product as you normally would on a shopping website."
       />
 
       {/* Step Header */}

@@ -203,9 +203,6 @@ export default function AppShell({ children }) {
                       </span>
                     </div>
                   </div>
-                  <p className="text-xs text-slate-500 pt-1">
-                    There are no right or wrong answers. Please use your normal shopping judgment.
-                  </p>
                 </div>
               ) : (
                 <div className="space-y-3 text-slate-600 text-sm leading-relaxed">

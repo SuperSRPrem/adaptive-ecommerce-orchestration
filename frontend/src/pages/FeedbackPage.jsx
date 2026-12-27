@@ -90,7 +90,7 @@ export default function FeedbackPage() {
         </label>)}
         <label className="block text-sm font-medium">What influenced your preference? (Optional)
           <textarea className="block w-full rounded-lg border p-2 mt-1" rows={3} maxLength={500} value={feedback.comments}
-            onChange={e => updateFeedbackField({ comments: e.target.value })} placeholder="Do not include personal information."/>
+            onChange={e => updateFeedbackField({ comments: e.target.value })}/>
         </label>
       </section>
       {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}
