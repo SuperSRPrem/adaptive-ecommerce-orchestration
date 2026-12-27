@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useExperimentSession } from '../hooks/useExperimentSession';
 import { formatINR } from '../data/categories';
 import { compactProduct, technicalModelNumbers, withoutTechnicalModels } from '../data/compactProduct.js';
+import { hasResultChoice, initialResultIndex, nextResultIndex } from '../data/resultSequence.js';
 import { ProductVisual, ArrowRight, AlertTriangle } from '../components/common/CategoryIcon';
 import TargetBrief from '../components/experiment/TargetBrief';
 import StageInstructionModal from '../components/common/StageInstructionModal';
@@ -14,7 +15,7 @@ function ResultCard({ product, rank, category, selected, disabled, onSelect }) {
   const originalColour = product.product_color || '';
   const models = technicalModelNumbers(fullTitle);
   return (
-    <article className={`relative rounded-xl border px-3 py-2 h-[120px] transition-colors ${selected
+    <article className={`relative rounded-xl border px-3 py-2 h-[144px] transition-colors ${selected
       ? 'bg-blue-50 border-primary ring-2 ring-primary/30'
       : 'bg-slate-50 border-slate-200 hover:border-primary hover:bg-blue-50/40'}`}>
       <button type="button"
@@ -64,8 +65,11 @@ export default function ComparisonPage() {
   const navigate = useNavigate();
   const { session, updateConditionRating } = useExperimentSession();
   const resultsData = session.searchResults;
+  const columns = resultsData?.orderedColumns || [];
+  const ratings = session.feedback.condition_ratings;
+  const [currentIndex, setCurrentIndex] = useState(() => initialResultIndex(columns, ratings));
 
-  if (!session.consentGiven || !resultsData || !resultsData.orderedColumns) {
+  if (!session.consentGiven || !columns.length) {
     return (
       <div className="w-full max-w-[800px] mx-auto px-4 py-16 text-center space-y-4">
         <AlertTriangle size={36} className="text-amber-500 mx-auto" />
@@ -76,12 +80,27 @@ export default function ComparisonPage() {
     );
   }
 
-  const ratings = session.feedback.condition_ratings;
-  const allChosen = resultsData.orderedColumns.every(col => ratings[col.conditionId]?.selectedProductId !== undefined);
+  const index = Math.min(currentIndex, columns.length - 1);
+  const current = columns[index];
+  const { variantLabel, data, conditionId } = current;
+  const selected = ratings[conditionId]?.selectedProductId;
+  const results = data?.results || [];
+  const canContinue = hasResultChoice(current, ratings);
+
+  function moveTo(next) {
+    setCurrentIndex(next);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function advance() {
+    const next = nextResultIndex(index, columns, ratings);
+    if (next === null) navigate('/feedback');
+    else if (next !== index) moveTo(next);
+  }
   return (
     <div className="w-full max-w-[1360px] mx-auto px-3 sm:px-6 py-5 flex flex-col gap-3">
       <StageInstructionModal sessionId={session.sessionId} stageKey="comparison" title="What to do"
-        message="Choose the closest match in each set of results, or choose none. Hover over a product or tap Details to see the full description."
+        message="You’ll see three sets of results in random order. Choose a match you’d buy, or none. Hover or tap Details for more."
       />
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl sm:text-2xl font-bold text-slate-950">Compare the search results</h1>
@@ -92,40 +111,37 @@ export default function ComparisonPage() {
         <TargetBrief session={session} compact />
       </div>
 
-      {/* Keep each system's original ranking, randomized order and selections. */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
-        {resultsData.orderedColumns.map((colSlot, colIdx) => {
-          const { variantLabel, data, conditionId } = colSlot;
-          const selected = ratings[conditionId]?.selectedProductId;
-          const results = data?.results || [];
-          return (
-            <section key={colSlot.shortCode || colIdx} className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-col gap-2">
-              <h2 className="text-sm font-bold text-slate-900 pb-1">{variantLabel}</h2>
-              <div className="flex flex-col gap-2">
-                {results.map((product, rankIdx) => <ResultCard
-                  key={product.product_id || rankIdx} product={product} rank={rankIdx + 1}
-                  category={session.category} selected={selected === product.product_id}
-                  disabled={session.feedback.submitted}
-                  onSelect={() => updateConditionRating(conditionId, 'selectedProductId', product.product_id)}
-                />)}
-              </div>
-              <button type="button" aria-pressed={selected === null} disabled={session.feedback.submitted}
-                onClick={() => updateConditionRating(conditionId, 'selectedProductId', null)}
-                className={`mt-auto w-full rounded-xl border px-3 py-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-default ${selected === null
-                  ? 'bg-blue-50 text-primary border-primary ring-2 ring-primary/30'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400 hover:bg-slate-50'}`}>
-                {selected === null && '✓ '}None of these match closely
-              </button>
-            </section>
-          );
-        })}
-      </div>
-      <div className="flex flex-wrap items-center justify-end gap-3 pb-5">
-        <button type="button" disabled={!allChosen} onClick={() => navigate('/feedback')}
-          className="px-6 py-3 rounded-xl bg-primary hover:bg-blue-800 disabled:opacity-50 text-white font-semibold text-sm flex items-center gap-2">
-          Continue to Feedback <ArrowRight size={16} />
+      <section key={conditionId} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-bold text-slate-900">{variantLabel}</h2>
+          <span className="text-sm font-medium text-slate-600" aria-live="polite">Results {index + 1} of {columns.length}</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+          {results.map((product, rankIdx) => <ResultCard
+            key={product.product_id || rankIdx} product={product} rank={rankIdx + 1}
+            category={session.category} selected={selected === product.product_id}
+            disabled={session.feedback.submitted}
+            onSelect={() => updateConditionRating(conditionId, 'selectedProductId', product.product_id)}
+          />)}
+        </div>
+        <button type="button" aria-pressed={selected === null} disabled={session.feedback.submitted}
+          onClick={() => updateConditionRating(conditionId, 'selectedProductId', null)}
+          className={`self-start rounded-xl border px-4 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-default ${selected === null
+            ? 'bg-blue-50 text-primary border-primary ring-2 ring-primary/30'
+            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400 hover:bg-slate-50'}`}>
+          {selected === null && '✓ '}None of these match closely
         </button>
-      </div>
+        <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <button type="button" disabled={index === 0} onClick={() => moveTo(index - 1)}
+            className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:invisible">
+            ← Previous
+          </button>
+          <button type="button" disabled={!canContinue} onClick={advance}
+            className="px-6 py-3 rounded-xl bg-primary hover:bg-blue-800 disabled:opacity-50 text-white font-semibold text-sm flex items-center gap-2">
+            {index === columns.length - 1 ? 'Continue to Feedback' : 'Next results'} <ArrowRight size={16} />
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

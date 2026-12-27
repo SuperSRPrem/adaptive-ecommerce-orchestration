@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { hasResultChoice, initialResultIndex, nextResultIndex } from '../src/data/resultSequence.js';
 import { compactProduct, simpleProductColour, technicalModelNumbers, withoutTechnicalModels } from '../src/data/compactProduct.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -740,4 +741,28 @@ test('Technical model numbers are separated from results and target names', () =
   assert.equal(withoutTechnicalModels('Find the Apple MacBook Pro M1 (13-inch)'), 'Find the Apple MacBook Pro M1 (13-inch)');
   assert.equal(withoutTechnicalModels('Find the Lenovo IdeaPad L340 Gaming laptop'), 'Find the Lenovo IdeaPad L340 Gaming laptop');
   assert.deepEqual(compactProduct({category:'refrigerator', product_brand:'Plumiss', product_title:'BCRK17B Compact Refrigerator Energy Star Single Door Mini Fridge with Freezer, 1.7 Cubic Feet, Black', product_color:''}), {name:'Mini Fridge', specs:['1.7 cu. ft.', 'Black']});
+});
+
+test('Result sequence keeps randomized order, preserves choices and requires an answer before advancing', () => {
+  const columns = ['orchestrated', 'baseline', 'optimized'].map(conditionId => ({
+    conditionId, data: { results: [{product_id: conditionId + '-product'}] },
+  }));
+  const ratings = {};
+  assert.equal(initialResultIndex(columns, ratings), 0);
+  assert.equal(nextResultIndex(0, columns, ratings), 0);
+  ratings.orchestrated = {selectedProductId: null};
+  assert.equal(hasResultChoice(columns[0], ratings), true);
+  assert.equal(nextResultIndex(0, columns, ratings), 1);
+  assert.equal(initialResultIndex(columns, ratings), 1);
+  ratings.baseline = {selectedProductId: 'not-in-this-system'};
+  assert.equal(nextResultIndex(1, columns, ratings), 1);
+  ratings.baseline = {selectedProductId: 'baseline-product'};
+  assert.equal(nextResultIndex(1, columns, ratings), 2);
+  ratings.optimized = {selectedProductId: 'optimized-product'};
+  assert.equal(nextResultIndex(2, columns, ratings), null);
+  assert.equal(initialResultIndex(columns, ratings), 0);
+  // Back navigation can revisit choices; a missing earlier choice cannot bypass the study.
+  delete ratings.baseline;
+  assert.equal(nextResultIndex(2, columns, ratings), 1);
+  assert.deepEqual(columns.map(c => c.conditionId), ['orchestrated','baseline','optimized']);
 });
