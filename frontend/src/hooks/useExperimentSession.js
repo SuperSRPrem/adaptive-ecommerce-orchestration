@@ -18,7 +18,7 @@ import {
   getApiBaseUrl,
 } from '../services/api.js';
 
-export const STORAGE_KEY = 'searchlab_experiment_session_v4';
+export const STORAGE_KEY = 'searchlab_experiment_session_v5';
 
 export const ALL_PERMUTATIONS = [
   ['baseline', 'optimized', 'orchestrated'],
@@ -381,14 +381,14 @@ export function sessionReducer(state, action) {
   switch (action.type) {
     case 'ALLOCATE_STUDY': {
       const { scenario, assignment, consent_at, phase } = action.payload;
-      const searchType = scenario ? 'specific' : 'general';
+      const searchType = scenario?.search_type === 'specific' ? 'specific' : 'general';
       return {
         ...state, consentGiven: true, consentTimestamp: consent_at,
         taskTypeAssigned: true, searchType, studyPhase: phase,
         category: scenario ? normalizeCategoryId(scenario.category) : state.category,
         activeScenario: scenario, hiddenTargetProductId: scenario?.target_product_id || null,
-        hiddenTargetConstraints: null,
-        selectedTargetProduct: scenario ? { id: scenario.target_product_id, name: scenario.target_product_title, category: scenario.category } : null,
+        hiddenTargetConstraints: searchType === 'general' ? scenario?.target_constraints || null : null,
+        selectedTargetProduct: searchType === 'specific' ? { id: scenario.target_product_id, name: scenario.target_product_title, category: scenario.category } : null,
         experimentAssignment: assignment,
       };
     }
@@ -470,7 +470,7 @@ export function sessionReducer(state, action) {
     }
 
     case 'SET_DYNAMIC_SPECIFICATION': {
-      if (state.feedback.submitted || (state.studyPhase && state.searchType !== 'general')) return state;
+      if (state.feedback.submitted || state.studyPhase) return state;
       const spec = action.payload || {};
       const cat = normalizeCategoryId(spec.category || state.category);
       const targetConstraints =
@@ -530,7 +530,7 @@ export function sessionReducer(state, action) {
     }
 
     case 'SET_CATEGORY': {
-      if (state.feedback.submitted) return state;
+      if (state.feedback.submitted || state.studyPhase) return state;
       const nextCategory = normalizeCategoryId(action.payload);
       return {
         ...state,
@@ -581,6 +581,7 @@ export function sessionReducer(state, action) {
     }
 
     case 'SET_TARGET_PRODUCT': {
+      if (state.studyPhase) return state;
       const product = action.payload?.product || action.payload;
       const nextCat = normalizeCategoryId(product?.category || state.category);
       const catObj = getCategoryById(nextCat);

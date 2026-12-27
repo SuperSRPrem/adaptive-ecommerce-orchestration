@@ -40,7 +40,7 @@ class PostgresStudyTests(study_tests.StudyTests):
         self.patcher.start()
 
     def test_concurrent_allocation_and_restart(self):
-        scenarios = study_tests.api.scenarios()
+        scenarios = study_tests.api.study_tasks()
         def allocate(i):
             return ExperimentStore(database_url=self.url).allocate_session(
                 f"concurrent-test-{i:05d}", scenarios, "pilot")

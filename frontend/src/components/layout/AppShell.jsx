@@ -172,10 +172,10 @@ export default function AppShell({ children }) {
                   <div className="space-y-2.5">
                     <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
                       <strong className="text-slate-900 block mb-0.5">
-                        1. Choose or review a product target
+                        1. Review your shopping task
                       </strong>
                       <span>
-                        You will either select the type of product you want and its specifications, or be shown a specific product to find.
+                        You will be given a product or shopping requirements to search for.
                       </span>
                     </div>
                     <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">

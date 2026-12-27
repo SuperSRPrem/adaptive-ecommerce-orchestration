@@ -144,11 +144,10 @@ class ExperimentStore:
             orders = list(permutations(MODES))
             counts = Counter(tuple(c["conditionId"] for c in json.loads(r["assignment_json"])["columns"]) for r in same_group)
             order = random.choice([o for o in orders if counts[o] == min(counts[o] for o in orders)])
-            pool = [sc for sc in scenarios["specific"] if sc["scenario_type"] == group]
-            scenario = None
-            if group != "general":
-                scenario_counts = Counter(json.loads(r["scenario_json"])["id"] for r in same_group)
-                scenario = random.choice([sc for sc in pool if scenario_counts[sc["id"]] == min(scenario_counts[x["id"]] for x in pool)])
+            pool = scenarios["general"] if group == "general" else [
+                sc for sc in scenarios["specific"] if sc["scenario_type"] == group]
+            scenario_counts = Counter((json.loads(r["scenario_json"]) or {}).get("id") for r in same_group)
+            scenario = random.choice([sc for sc in pool if scenario_counts[sc["id"]] == min(scenario_counts[x["id"]] for x in pool)])
             assignment = {"randomized": True, "blindedMode": True, "columns": [
                 {"displayLabel": f"Search Experience {letter}", "variantLabel": f"System {letter}",
                  "shortCode": f"exp_{letter.lower()}", "conditionId": mode}

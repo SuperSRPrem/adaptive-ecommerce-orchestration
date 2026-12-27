@@ -40,6 +40,7 @@ app.add_middleware(
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SCENARIOS_PATH = os.path.join(BASE_DIR, "data", "scenarios.json")
+STUDY_TASKS_PATH = os.path.join(BASE_DIR, "data", "study_tasks.json")
 RESULTS_DIR = os.path.join(BASE_DIR, "results")
 
 engine, STUDY_CONFIGURATION = build_study_engine()
@@ -308,10 +309,15 @@ def evaluate(
 # EXPERIMENT PERSISTENCE & RESEARCHER EXPORT
 # =====================================================
 
+def study_tasks():
+    with open(STUDY_TASKS_PATH, encoding="utf-8") as f:
+        return json.load(f)
+
+
 @app.post("/experiments/session", dependencies=[Depends(require_durable_study)])
 def upsert_experiment_session(request: SessionUpsertRequest):
     try:
-        return store.allocate_session(request.session_id, scenarios(), STUDY_PHASE)
+        return store.allocate_session(request.session_id, study_tasks(), STUDY_PHASE)
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e))
 
@@ -326,33 +332,18 @@ def run_experiment(request: ExperimentRunRequest):
         if not query:
             raise ValueError("Enter a search query.")
         scenario = allocated["scenario"]
-        if scenario:
-            search_type = "specific"
-            category = scenario["category"]
-            scenario_id = scenario["id"]
+        if not scenario or not scenario.get("task_title"):
+            raise ValueError("Please start a new study session.")
+        search_type = scenario["search_type"]
+        category = scenario["category"]
+        scenario_id = scenario["id"]
+        if search_type == "specific":
             hidden_target = {"target_product_id": scenario["target_product_id"],
-                             "target_product_title": scenario["target_product_title"]}
+                             "target_product_title": scenario["target_product_title"],
+                             "task_budget": scenario["task_budget"]}
         else:
-            search_type = "general"
-            category = request.category
-            constraints = request.target_constraints or {}
-            if constraints.get("category") != category:
-                raise ValueError("Product requirements must match your category.")
-            numeric_keys = {"min_price", "max_price", "min_ram_gb", "min_storage_gb", "min_screen_size", "max_screen_size", "min_capacity_cu_ft", "max_capacity_cu_ft"}
-            for k, v in constraints.items():
-                if k in numeric_keys:
-                    if type(v) not in (int, float) or not 0 < v <= 10000000:
-                        raise ValueError("Invalid numerical requirement.")
-                elif k in {"category", "brand", "preferred_brand", "color", "feature"}:
-                    if v is not None and (not isinstance(v, str) or len(v) > 100):
-                        raise ValueError("Invalid product requirement.")
-                else:
-                    raise ValueError("Unsupported product requirement.")
-            for lo, hi in (("min_price","max_price"), ("min_screen_size","max_screen_size"), ("min_capacity_cu_ft","max_capacity_cu_ft")):
-                if lo in constraints and hi in constraints and constraints[lo] > constraints[hi]:
-                    raise ValueError("Invalid requirement range.")
+            constraints = scenario["target_constraints"]
             hidden_target = {"target_constraints": constraints}
-            scenario_id = "dynamic_spec_" + category
         by_mode, evaluations = {}, {}
         for mode in MODES:
             start = time.perf_counter()

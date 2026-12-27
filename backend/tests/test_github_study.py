@@ -75,7 +75,7 @@ class GitHubStudyTests(study_tests.StudyTests):
         self.patcher.start()
 
     def test_concurrent_allocations_and_retry(self):
-        scenarios = study_tests.api.scenarios()
+        scenarios = study_tests.api.study_tasks()
         def allocate(i):
             return ExperimentStore().allocate_session(f"concurrent-{i}", scenarios, "pilot")
         # Force a stale write deterministically on the first two attempts.

@@ -21,7 +21,7 @@ class StudyConfigurationTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.data = self.root / "data"
         self.data.mkdir()
-        for name in ("products.csv", "query_products.csv", "scenarios.json"):
+        for name in ("products.csv", "query_products.csv", "scenarios.json", "study_tasks.json"):
             (self.data / name).write_text(name)
         for name in ("api.py", "search_engine.py", "retrieval.py", "orchestration.py",
                      "evaluator.py", "experiment_store.py", "study_configuration.py", "study_database.py"):

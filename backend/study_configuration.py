@@ -69,6 +69,7 @@ def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine
             manifest = {"model": "legacy", "storage": "github" if github else "postgresql",
                         "catalog_sha256": sha256(backend / "data/products.csv"),
                         "scenario_sha256": sha256(backend / "data/scenarios.json"),
+                        "study_tasks_sha256": sha256(backend / "data/study_tasks.json"),
                         "backend_sha256": {name: sha256(backend / name) for name in
                             ("api.py", "search_engine.py", "retrieval.py", "orchestration.py",
                              "evaluator.py", "experiment_store.py", "study_configuration.py",
@@ -114,6 +115,7 @@ def build_study_engine(env=None, *, backend=BACKEND, engine_factory=SearchEngine
         "catalog_sha256": config["catalog_sha256"], "labels_sha256": config["labels_sha256"],
         "calibration_config_sha256": sha256(config_path),
         "scenario_sha256": sha256(backend / "data/scenarios.json"),
+        "study_tasks_sha256": sha256(backend / "data/study_tasks.json"),
         "backend_sha256": {name: sha256(backend / name) for name in
                            ("api.py", "search_engine.py", "retrieval.py", "orchestration.py",
                             "evaluator.py", "experiment_store.py", "study_configuration.py", "study_database.py")},

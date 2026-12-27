@@ -412,9 +412,14 @@ test('Task setup never prefills reference_query and per-system ratings use five 
   assert.ok(ratingSource.includes('If you made a purchase using this system, how likely would you be to use it for another purchase in the future?'));
   assert.ok(ratingSource.includes("'Very unlikely'") && ratingSource.includes("'Very likely'"));
   assert.ok(ratingSource.includes("key: 'perceivedDiversity'") && ratingSource.includes("key: 'purchaseIntention'"));
-  const allocated = sessionReducer(specificState, {type: 'ALLOCATE_STUDY', payload: {scenario: null, phase: 'pilot', assignment: createAssignment(), consent_at: 'test'}});
+  const generalScenario = {id: 'study_phone_general_1', search_type: 'general', category: 'phone', target_constraints: {category: 'phone', color: 'black'}, task_title: 'Find a phone', task_requirements: ['Colour: Black']};
+  const allocated = sessionReducer(specificState, {type: 'ALLOCATE_STUDY', payload: {scenario: generalScenario, phase: 'pilot', assignment: createAssignment(), consent_at: 'test'}});
   assert.equal(allocated.searchType, 'general');
-  assert.equal(allocated.activeScenario, null);
+  assert.equal(allocated.activeScenario, generalScenario);
+  assert.deepEqual(allocated.hiddenTargetConstraints, generalScenario.target_constraints);
+  assert.equal(allocated.hiddenTargetProductId, null);
+  assert.equal(sessionReducer(allocated, {type:"SET_DYNAMIC_SPECIFICATION", payload:{category:"watch"}}), allocated);
+  assert.equal(sessionReducer(allocated, {type:"SET_CATEGORY", payload:"watch"}), allocated);
   assert.equal(sessionReducer(allocated, {type:'SET_SEARCH_TYPE',payload:'specific'}).searchType, 'general');
 
 });

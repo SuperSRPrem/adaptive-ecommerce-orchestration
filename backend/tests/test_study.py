@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 import os
 import sys
 import tempfile
@@ -41,9 +42,10 @@ class StudyTests(unittest.TestCase):
 
     def test_balanced_and_stable_allocations(self):
         from collections import Counter
-        allocations = [self.consent(i) for i in range(24)]
-        self.assertEqual(Counter(a["group"] for a in allocations), {"normal": 6, "partner_recovery": 6, "substitute_only": 6, "general": 6})
+        allocations = [self.consent(i) for i in range(32)]
+        self.assertEqual(Counter(a["group"] for a in allocations), {"normal": 8, "partner_recovery": 8, "substitute_only": 8, "general": 8})
         for group in {a["group"] for a in allocations}:
+            self.assertEqual(len({a["scenario"]["id"] for a in allocations if a["group"] == group}), 8)
             self.assertEqual(len({tuple(c["conditionId"] for c in a["assignment"]["columns"]) for a in allocations if a["group"] == group}), 6)
         self.assertEqual(self.consent(0), allocations[0])
         self.assertEqual(self.client.post("/experiments/session", json={"session_id": "test-study-session-minor", "consent_given": True, "adult_confirmed": False}).status_code, 422)
@@ -52,11 +54,15 @@ class StudyTests(unittest.TestCase):
         allocations = [self.consent(i) for i in range(4)]
         for a in allocations:
             sc = a["scenario"]
-            req = {"session_id": a["session_id"], "query": sc["reference_query"] if sc else "black laptop under 80000",
-                   "category": sc["category"] if sc else "laptop", "target_constraints": None if sc else {"category":"laptop","max_price":80000,"color":"black"}}
+            self.assertEqual(sc["scenario_type"], a["group"])
+            req = {"session_id": a["session_id"], "query": sc["reference_query"],
+                   "category": "watch" if sc["category"] != "watch" else "phone",
+                   "target_constraints": {"category":"laptop","max_price":1}}
             res = self.client.post("/experiments/run", json=req)
             self.assertEqual(res.status_code, 200, res.text)
             results = res.json()
+            self.assertEqual(results["category"], sc["category"])
+            self.assertEqual(results["search_type"], sc["search_type"])
             ratings = {}
             for mode in MODES:
                 products = results["byCondition"][mode]["results"]
@@ -84,6 +90,7 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(self.client.get("/experiments/summary?phase=main",headers=self.auth).json()["total_submissions"], 0)
         rows = list(csv.DictReader(io.StringIO(self.client.get("/experiments/export.csv", headers=self.auth).text)))
         self.assertEqual(len(rows), 4)
+        by_id = {a["scenario"]["id"]: a["scenario"] for a in allocations}
         for row in rows:
             self.assertEqual(row["study_version"], "3")
             self.assertEqual(row["study_phase"], "pilot")
@@ -92,7 +99,9 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(row["purchase_intention"], "")
             self.assertEqual(row["age_group"], "18-20")
             self.assertNotIn(None, row)
+            self.assertTrue(row["scenario_id"].startswith("study_"))
             if row["search_type"] == "general":
+                self.assertEqual(json.loads(row["hidden_target"])["target_constraints"], by_id[row["scenario_id"]]["target_constraints"])
                 self.assertEqual(row["optimized_reciprocal_rank"], "")
                 self.assertNotEqual(row["optimized_constraint_match_percent"], "")
             else:

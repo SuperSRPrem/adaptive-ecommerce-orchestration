@@ -102,7 +102,7 @@ export default function RatingControl({
       <div className="bg-white rounded-xl border border-slate-200/90 p-3 space-y-2">
         <p className="text-xs font-semibold text-slate-800">Did you find the product you wanted?</p>
         {[
-          ['exact', searchType === 'specific' ? 'Yes, the exact product' : 'Yes, all my selected requirements'],
+          ['exact', searchType === 'specific' ? 'Yes, the exact product' : 'Yes, all the requirements'],
           ['alternative', 'I found a suitable alternative'],
           ['none', 'No suitable product'],
         ].map(([value, label]) => (
