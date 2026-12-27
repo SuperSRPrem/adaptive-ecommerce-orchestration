@@ -16,7 +16,6 @@ export default function QueryPage() {
     session,
     setUserQuery,
     runComparisonExperiment,
-    showToast,
   } = useExperimentSession();
 
   const [isRunning, setIsRunning] = useState(false);
@@ -29,9 +28,9 @@ export default function QueryPage() {
     return (
       <div className="w-full max-w-[800px] mx-auto px-4 py-16 text-center space-y-4">
         <AlertTriangle size={36} className="text-amber-500 mx-auto" />
-        <h2 className="text-xl font-bold text-slate-900">No Target Task Configured</h2>
+        <h2 className="text-xl font-bold text-slate-900">Review your shopping task</h2>
         <p className="text-sm text-slate-500 max-w-md mx-auto">
-          Please review your shopping task before entering a search query.
+          Start with your assigned task.
         </p>
         <Link
           to="/experiment"
@@ -53,8 +52,7 @@ export default function QueryPage() {
     if (e) e.preventDefault();
     const trimmed = (session.userQuery || '').trim();
     if (!trimmed) {
-      setErrorMsg('Please enter your own natural-language search query.');
-      showToast('Please type a search query.', 'error');
+      setErrorMsg('Enter a search query.');
       return;
     }
 
@@ -63,7 +61,6 @@ export default function QueryPage() {
 
     try {
       await runComparisonExperiment(trimmed);
-      showToast('Search completed. Compare the three sets of results.', 'success');
       navigate('/comparison');
     } catch (err) {
       setErrorMsg(err.message || 'Search execution failed.');
@@ -89,7 +86,7 @@ export default function QueryPage() {
               Task Setup
             </Link>
             <span>/</span>
-            <span className="text-slate-800 font-semibold">Stage 02 · Query Entry</span>
+            <span className="text-slate-800 font-semibold">Search</span>
           </nav>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-950 tracking-tight">
             Write Your Search Query

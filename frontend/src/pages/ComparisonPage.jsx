@@ -8,7 +8,6 @@ import StageInstructionModal from '../components/common/StageInstructionModal';
 import {
   ArrowRight,
   AlertTriangle,
-  EyeOff,
   Truck,
 } from '../components/common/CategoryIcon';
 
@@ -26,13 +25,13 @@ export default function ComparisonPage() {
         <AlertTriangle size={36} className="text-amber-500 mx-auto" />
         <h2 className="text-xl font-bold text-slate-900">No Search Results Available</h2>
         <p className="text-sm text-slate-500 max-w-md mx-auto">
-          Please formulate and run a query first before comparing search systems.
+          Run a search to see the results.
         </p>
         <Link
           to="/query"
           className="inline-flex px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-blue-800 transition-colors"
         >
-          Go to Query Formulation →
+          Go to search →
         </Link>
       </div>
     );
@@ -57,7 +56,7 @@ export default function ComparisonPage() {
               Query Entry
             </Link>
             <span>/</span>
-            <span className="text-slate-800 font-semibold">Stage 03 · Result Comparison</span>
+            <span className="text-slate-800 font-semibold">Compare results</span>
           </nav>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-950 tracking-tight">
             Compare Three Search Result Sets
@@ -81,10 +80,6 @@ export default function ComparisonPage() {
           <TargetBrief session={session}/>
         </div>
 
-        <div className="flex items-center gap-2 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono text-slate-600 self-start md:self-auto">
-          <EyeOff size={14} className="text-slate-500" />
-          <span>System identities hidden</span>
-        </div>
       </div>
 
       {/* 3-Column Comparative Grid (Blinded System A, System B, System C) */}

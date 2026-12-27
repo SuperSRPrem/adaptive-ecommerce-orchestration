@@ -95,13 +95,8 @@ export default function AppShell({ children }) {
         </div>
       )}
 
-      {/* Footer: Simplified on participant experiment routes, technical on research routes */}
+      {!isExperimentRoute && (
       <footer className="w-full bg-white border-t border-slate-200 py-6 mt-16">
-        {isExperimentRoute ? (
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-8 text-center text-slate-500 text-xs">
-            Academic Research Study
-          </div>
-        ) : (
           <div className="max-w-[1440px] mx-auto px-4 sm:px-8 flex flex-col md:flex-row items-center justify-between gap-4 text-slate-500 text-xs text-center md:text-left">
             <div className="space-y-1">
               <div className="font-semibold text-slate-700">
@@ -126,8 +121,8 @@ export default function AppShell({ children }) {
               <span>Zero-Target-Leakage Protocol</span>
             </div>
           </div>
-        )}
       </footer>
+      )}
 
       {/* Study Guide / Protocol Information Modal */}
       {activeModal && (

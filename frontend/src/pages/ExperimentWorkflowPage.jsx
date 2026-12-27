@@ -29,7 +29,6 @@ export default function ExperimentWorkflowPage() {
     try {
       await grantConsent();
       setHasConsented(true);
-      showToast('Consent recorded. You can begin the study.', 'success');
     } catch (err) {
       showToast(err.message || 'Unable to record consent. Please try again.', 'error');
     } finally {
@@ -51,22 +50,12 @@ export default function ExperimentWorkflowPage() {
       <div className="w-full max-w-xl mx-auto px-4 py-8">
         <div className="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
           <h1 className="text-2xl font-bold text-slate-950">Shopping search study</h1>
-          <p className="text-sm text-slate-700">Compare three shopping search experiences and give your feedback. This is a simulation; no payment or real purchase is involved.</p>
-          <ul className="text-sm text-slate-600 list-disc pl-5 space-y-1">
-            <li>For participants aged 18 and above.</li>
-            <li>Voluntary; your decision will not affect your marks.</li>
-            <li>Your search, choices and ratings are recorded for academic research. Do not enter personal details.</li>
-            <li>You may stop at any time by closing the page.</li>
-          </ul>
-          <details className="text-sm text-slate-600">
-            <summary className="cursor-pointer font-medium text-primary">More about the study and your data</summary>
-            <p className="mt-2">Prices, stock and fulfillment are simulated. Responses are associated with a randomly generated session ID, not a name or student number. Researcher access to responses is restricted. Closing the page does not delete information already recorded. Contact the study organizers with questions about participation or withdrawal.</p>
-          </details>
+          <p className="text-sm text-slate-700">Search for a product, compare three sets of results and give your feedback. No real purchase is involved.</p>
+          <p className="text-sm text-slate-600">Participation is voluntary. Your search, choices and feedback are saved for academic research under a session ID.</p>
           <button type="button" onClick={handleConsentSubmit} disabled={consentPending}
             className="w-full px-5 py-3 rounded-xl bg-primary text-white font-semibold disabled:opacity-50">
-            {consentPending ? 'Starting…' : 'I am 18+ and agree to participate'}
+            {consentPending ? 'Starting…' : 'I am 18+ and agree to take part'}
           </button>
-          <p className="text-xs text-slate-500 text-center">If you do not wish to participate, simply close this page.</p>
         </div>
       </div>
     );
