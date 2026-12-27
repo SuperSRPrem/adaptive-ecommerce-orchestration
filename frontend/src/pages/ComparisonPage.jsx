@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useExperimentSession } from '../hooks/useExperimentSession';
 import { formatINR } from '../data/categories';
-import { compactProduct } from '../data/compactProduct.js';
+import { compactProduct, technicalModelNumbers, withoutTechnicalModels } from '../data/compactProduct.js';
 import { ProductVisual, ArrowRight, AlertTriangle } from '../components/common/CategoryIcon';
 import TargetBrief from '../components/experiment/TargetBrief';
 import StageInstructionModal from '../components/common/StageInstructionModal';
@@ -12,13 +12,14 @@ function ResultCard({ product, rank, category, selected, disabled, onSelect }) {
   const { name, specs } = compactProduct(product);
   const fullTitle = product.product_title || '';
   const originalColour = product.product_color || '';
+  const models = technicalModelNumbers(fullTitle);
   return (
     <article className={`relative rounded-xl border px-3 py-2 h-[120px] transition-colors ${selected
       ? 'bg-blue-50 border-primary ring-2 ring-primary/30'
       : 'bg-slate-50 border-slate-200 hover:border-primary hover:bg-blue-50/40'}`}>
       <button type="button"
         title={fullTitle + (originalColour ? '\nColour: ' + originalColour : '')}
-        aria-label={`Choose ${fullTitle}`}
+        aria-label={`Choose ${name}, ${specs.join(", ")}, ${formatINR(product.final_price ?? product.price)}`}
         aria-pressed={selected}
         disabled={disabled}
         onClick={onSelect}
@@ -44,14 +45,15 @@ function ResultCard({ product, rank, category, selected, disabled, onSelect }) {
           {product.partner_delivery_days != null ? <span className="text-[11px] text-emerald-700">Delivery: {product.partner_delivery_days}d</span> : <span className="text-[11px] text-slate-500">Standard</span>}
         </div>
         <button type="button" aria-expanded={detailsOpen}
-          aria-label={`Details for ${fullTitle}`}
+          aria-label={`Details for ${name}`}
           onClick={() => setDetailsOpen(open => !open)}
           className="relative z-20 shrink-0 px-1 py-0.5 text-xs font-medium text-slate-600 hover:text-primary underline focus-visible:ring-2 focus-visible:ring-primary rounded">
           {detailsOpen ? 'Close' : 'Details'}
         </button>
       </div>
       {detailsOpen && <div role="region" aria-label="Product details" className="absolute z-30 top-[calc(100%+4px)] left-0 right-0 rounded-xl border border-slate-200 shadow-lg bg-white p-3 text-sm text-slate-800 break-words">
-        <p className="font-semibold">{fullTitle}</p>
+        <p className="font-semibold">{withoutTechnicalModels(fullTitle)}</p>
+        {models.length > 0 && <p className="text-xs text-slate-600 mt-1">Model number: {models.join(", ")}</p>}
         {originalColour && <p className="text-xs text-slate-600 mt-1">Colour: {originalColour}</p>}
       </div>}
     </article>

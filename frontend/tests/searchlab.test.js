@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { compactProduct, simpleProductColour } from '../src/data/compactProduct.js';
+import { compactProduct, simpleProductColour, technicalModelNumbers, withoutTechnicalModels } from '../src/data/compactProduct.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -728,4 +728,16 @@ test('Compact comparison cards use only catalog title details and simplify colou
   assert.equal(simpleProductColour('Stainless Steel'), 'Stainless steel');
   assert.deepEqual(compactProduct({product_title: 'Midea compact refrigerator, 3.3 Cubic Feet', product_color: ''}).specs, ['3.3 cu. ft.']);
   assert.deepEqual(compactProduct({product_title: 'A phone without known specifications', product_color: ''}).specs, []);
+});
+
+test('Technical model numbers are separated from results and target names', () => {
+  const fridge = {category: 'refrigerator', product_brand: 'Magic Chef', product_title: 'Magic Chef MCBR440B2 4.4 Cubic Feet Compact Mini Refrigerator & Freezer with Adjustable Temperature Control, Black', product_color: 'Black'};
+  assert.deepEqual(compactProduct(fridge), {name: 'Magic Chef Mini Fridge', specs: ['4.4 cu. ft.', 'Black']});
+  assert.deepEqual(technicalModelNumbers(fridge.product_title), ['MCBR440B2']);
+  assert.equal(withoutTechnicalModels('Find the Midea WHS-65LB1 mini fridge'), 'Find the Midea mini fridge');
+  assert.equal(withoutTechnicalModels('Find the Danby DAR044A4BDD-6 mini fridge'), 'Find the Danby mini fridge');
+  assert.equal(withoutTechnicalModels('Find the Samsung Galaxy A51'), 'Find the Samsung Galaxy A51');
+  assert.equal(withoutTechnicalModels('Find the Apple MacBook Pro M1 (13-inch)'), 'Find the Apple MacBook Pro M1 (13-inch)');
+  assert.equal(withoutTechnicalModels('Find the Lenovo IdeaPad L340 Gaming laptop'), 'Find the Lenovo IdeaPad L340 Gaming laptop');
+  assert.deepEqual(compactProduct({category:'refrigerator', product_brand:'Plumiss', product_title:'BCRK17B Compact Refrigerator Energy Star Single Door Mini Fridge with Freezer, 1.7 Cubic Feet, Black', product_color:''}), {name:'Mini Fridge', specs:['1.7 cu. ft.', 'Black']});
 });

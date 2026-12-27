@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useExperimentSession } from '../hooks/useExperimentSession';
 import RatingControl, { PER_SYSTEM_RATING_QUESTIONS } from '../components/feedback/RatingControl';
 import TargetBrief from '../components/experiment/TargetBrief';
+import { compactProduct } from '../data/compactProduct.js';
 import StageInstructionModal from '../components/common/StageInstructionModal';
 import { formatINR } from '../data/categories';
 
@@ -65,7 +66,7 @@ export default function FeedbackPage() {
                 {col.data.results.map(p => <li key={p.product_id}>{p.product_title} — {formatINR(p.final_price ?? p.price)}</li>)}
               </ol>
             </details>
-            <p className="text-xs text-slate-600 px-1">Your choice: {product ? product.product_title : selected === null ? 'No close match' : 'Not selected'}</p>
+            <p className="text-xs text-slate-600 px-1">Your choice: {product ? compactProduct(product).name : selected === null ? 'No close match' : 'Not selected'}</p>
             <RatingControl columnSlot={col} ratings={ratings[col.conditionId]} onRateMetric={updateConditionRating}
               columnIndex={index} searchType={session.searchType}/>
           </div>;
