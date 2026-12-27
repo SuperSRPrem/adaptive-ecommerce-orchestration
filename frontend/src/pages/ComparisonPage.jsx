@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useExperimentSession } from '../hooks/useExperimentSession';
 import { formatINR } from '../data/categories';
-import { compactProduct, technicalModelNumbers, withoutTechnicalModels } from '../data/compactProduct.js';
-import { hasResultChoice, initialResultIndex, nextResultIndex } from '../data/resultSequence.js';
+import { compactProduct, technicalModelNumbers } from '../data/compactProduct.js';
+import { hasResultChoice, hasSystemFeedback, initialResultIndex, nextResultIndex } from '../data/resultSequence.js';
 import { ProductVisual, ArrowRight, AlertTriangle } from '../components/common/CategoryIcon';
+import RatingControl from '../components/feedback/RatingControl';
 import TargetBrief from '../components/experiment/TargetBrief';
 import StageInstructionModal from '../components/common/StageInstructionModal';
 
@@ -39,7 +40,7 @@ function ResultCard({ product, rank, category, selected, disabled, onSelect }) {
           <h3 className="font-semibold text-sm leading-tight line-clamp-2 min-h-[2.5em]">{name}</h3>
         </div>
       </div>
-      <p className="truncate text-xs text-slate-600 h-4" title={specs.join(' · ')}>{specs.join(' · ')}</p>
+      <p className="line-clamp-2 text-xs text-slate-600 min-h-4" title={specs.join(' · ')}>{specs.join(' · ')}</p>
       <div className="flex items-center gap-2 justify-between mt-1">
         <div className="min-w-0 flex flex-wrap items-baseline gap-x-2">
           <span className="font-bold text-sm text-slate-900">{formatINR(product.final_price ?? product.price)}</span>
@@ -53,7 +54,7 @@ function ResultCard({ product, rank, category, selected, disabled, onSelect }) {
         </button>
       </div>
       {detailsOpen && <div role="region" aria-label="Product details" className="absolute z-30 top-[calc(100%+4px)] left-0 right-0 rounded-xl border border-slate-200 shadow-lg bg-white p-3 text-sm text-slate-800 break-words">
-        <p className="font-semibold">{withoutTechnicalModels(fullTitle)}</p>
+        <p className="font-semibold">{fullTitle}</p>
         {models.length > 0 && <p className="text-xs text-slate-600 mt-1">Model number: {models.join(", ")}</p>}
         {originalColour && <p className="text-xs text-slate-600 mt-1">Colour: {originalColour}</p>}
       </div>}
@@ -68,7 +69,9 @@ export default function ComparisonPage() {
   const columns = resultsData?.orderedColumns || [];
   const ratings = session.feedback.condition_ratings;
   const [currentIndex, setCurrentIndex] = useState(() => initialResultIndex(columns, ratings));
+  const [ratingOpen, setRatingOpen] = useState(false);
 
+  if (session.feedback.submitted) return <div className="p-8 text-center"><Link to="/feedback" className="text-primary">View submitted response</Link></div>;
   if (!session.consentGiven || !columns.length) {
     return (
       <div className="w-full max-w-[800px] mx-auto px-4 py-16 text-center space-y-4">
@@ -86,9 +89,17 @@ export default function ComparisonPage() {
   const selected = ratings[conditionId]?.selectedProductId;
   const results = data?.results || [];
   const canContinue = hasResultChoice(current, ratings);
+  const canAdvance = hasSystemFeedback(current, ratings);
+  const chosenProduct = results.find(product => product.product_id === selected);
 
   function moveTo(next) {
     setCurrentIndex(next);
+    setRatingOpen(false);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function showRating(open) {
+    setRatingOpen(open);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -100,7 +111,7 @@ export default function ComparisonPage() {
   return (
     <div className="w-full max-w-[1360px] mx-auto px-3 sm:px-6 py-5 flex flex-col gap-3">
       <StageInstructionModal sessionId={session.sessionId} stageKey="comparison" title="What to do"
-        message="You’ll see three sets of results in random order. Choose a match you’d buy, or none. Hover or tap Details for more."
+        message="Choose a product you’d buy, or none. Rate each set before moving to the next. Hover or tap Details for more."
       />
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl sm:text-2xl font-bold text-slate-950">Compare the search results</h1>
@@ -111,7 +122,22 @@ export default function ComparisonPage() {
         <TargetBrief session={session} compact />
       </div>
 
-      <section key={conditionId} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col gap-4">
+      {ratingOpen ? <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 max-w-3xl w-full mx-auto space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-bold text-slate-900">Rate {variantLabel}</h2>
+          <span className="text-sm text-slate-600">Results {index + 1} of {columns.length}</span>
+        </div>
+        <p className="text-sm text-slate-600">Your choice: {chosenProduct ? compactProduct(chosenProduct).name : 'No close match'}</p>
+        <RatingControl columnSlot={current} ratings={ratings[conditionId]} onRateMetric={updateConditionRating}
+          columnIndex={index} searchType={session.searchType} />
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" onClick={() => showRating(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium">← Back to results</button>
+          <button type="button" disabled={!canAdvance} onClick={advance}
+            className="px-6 py-3 rounded-xl bg-primary hover:bg-blue-800 disabled:opacity-50 text-white font-semibold text-sm flex items-center gap-2">
+            {index === columns.length - 1 ? 'Continue to Feedback' : 'Next results'} <ArrowRight size={16}/>
+          </button>
+        </div>
+      </section> : <section key={conditionId} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-bold text-slate-900">{variantLabel}</h2>
           <span className="text-sm font-medium text-slate-600" aria-live="polite">Results {index + 1} of {columns.length}</span>
@@ -136,12 +162,12 @@ export default function ComparisonPage() {
             className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:invisible">
             ← Previous
           </button>
-          <button type="button" disabled={!canContinue} onClick={advance}
+          <button type="button" disabled={!canContinue} onClick={() => showRating(true)}
             className="px-6 py-3 rounded-xl bg-primary hover:bg-blue-800 disabled:opacity-50 text-white font-semibold text-sm flex items-center gap-2">
-            {index === columns.length - 1 ? 'Continue to Feedback' : 'Next results'} <ArrowRight size={16} />
+            Rate this system <ArrowRight size={16} />
           </button>
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { hasResultChoice, initialResultIndex, nextResultIndex } from '../src/data/resultSequence.js';
+import { hasResultChoice, hasSystemFeedback, initialResultIndex, nextResultIndex } from '../src/data/resultSequence.js';
 import { compactProduct, simpleProductColour, technicalModelNumbers, withoutTechnicalModels } from '../src/data/compactProduct.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -722,7 +722,7 @@ test('Health timeout covers the response body rather than only the response head
 test('Compact comparison cards use only catalog title details and simplify colour', () => {
   const product = { product_title: 'Apple MacBook Air (13-inch, 8GB RAM, 256GB Storage) - Gold (Renewed)', product_color: 'Space Gray' };
   const original = {...product};
-  assert.deepEqual(compactProduct(product), { name: 'Apple MacBook Air (13-inch)', specs: ['8 GB RAM', '256 GB storage', 'Grey'] });
+  assert.deepEqual(compactProduct(product), { name: 'Apple MacBook Air', specs: ['8 GB RAM', '256 GB storage', 'Grey'] });
   assert.deepEqual(product, original);
   assert.equal(simpleProductColour('Phantom Black'), 'Black');
   assert.equal(simpleProductColour('White/Silver'), 'White / Silver');
@@ -750,19 +750,46 @@ test('Result sequence keeps randomized order, preserves choices and requires an 
   const ratings = {};
   assert.equal(initialResultIndex(columns, ratings), 0);
   assert.equal(nextResultIndex(0, columns, ratings), 0);
+  const fullRating = Object.fromEntries(CONDITION_RATING_KEYS.map(key => [key, 4]));
   ratings.orchestrated = {selectedProductId: null};
+  assert.equal(hasResultChoice(columns[0], ratings), true);
+  assert.equal(hasSystemFeedback(columns[0], ratings), false);
+  assert.equal(nextResultIndex(0, columns, ratings), 0);
+  assert.equal(initialResultIndex(columns, ratings), 0);
+  Object.assign(ratings.orchestrated, fullRating, {targetRetrievalOutcome: 'none'});
   assert.equal(hasResultChoice(columns[0], ratings), true);
   assert.equal(nextResultIndex(0, columns, ratings), 1);
   assert.equal(initialResultIndex(columns, ratings), 1);
   ratings.baseline = {selectedProductId: 'not-in-this-system'};
   assert.equal(nextResultIndex(1, columns, ratings), 1);
-  ratings.baseline = {selectedProductId: 'baseline-product'};
+  ratings.baseline = {...fullRating, selectedProductId: 'baseline-product', targetRetrievalOutcome: 'exact'};
   assert.equal(nextResultIndex(1, columns, ratings), 2);
-  ratings.optimized = {selectedProductId: 'optimized-product'};
+  ratings.optimized = {...fullRating, selectedProductId: 'optimized-product', targetRetrievalOutcome: 'alternative'};
+  ratings.optimized.repeatPurchaseIntention = 6;
+  assert.equal(nextResultIndex(2, columns, ratings), 2);
+  ratings.optimized.repeatPurchaseIntention = 4;
   assert.equal(nextResultIndex(2, columns, ratings), null);
   assert.equal(initialResultIndex(columns, ratings), 0);
   // Back navigation can revisit choices; a missing earlier choice cannot bypass the study.
   delete ratings.baseline;
   assert.equal(nextResultIndex(2, columns, ratings), 1);
   assert.deepEqual(columns.map(c => c.conditionId), ['orchestrated','baseline','optimized']);
+});
+
+
+test('Phone headings consistently separate model names from listing details', () => {
+  const examples = [
+    ['Samsung Galaxy A51 Factory Unlocked Cell Phone | 128GB of Storage | Long Lasting Battery | Single SIM | US Version | Black', 'Samsung Galaxy A51', '128 GB storage'],
+    ['SAMSUNG Galaxy S21 Ultra G998U 5G | Fully Unlocked Android Smartphone | US Version | 128GB - Phantom Black (Renewed)', 'Samsung Galaxy S21 Ultra 5G', '128 GB storage'],
+    ['ASUS ROG Gaming Phone 3-6.59” FHD+ 2340x1080 HDR 144Hz Display - 6000mAh Battery - 512GB Storage', 'ASUS ROG Gaming Phone 3', '512 GB storage'],
+    ['Apple iPhone 12 Pro Max, 128GB, Silver - Fully Unlocked (Renewed)', 'Apple iPhone 12 Pro Max', '128 GB storage'],
+    ['Ushining 3G Unlocked Flip Phone SOS Big Button T Mobile Flip Phones Unlocked Large Volume', 'Ushining 3G Flip Phone', null],
+  ];
+  for (const [product_title, name, storage] of examples) {
+    const product = {category: 'phone', product_title, product_color: 'Black'};
+    assert.deepEqual(compactProduct(product), {name, specs: [...(storage ? [storage] : []), 'Black']});
+    assert.equal(product.product_title, product_title);
+  }
+  assert.deepEqual(compactProduct({category: 'phone', product_title: 'Example phone 128GB or 256GB'}).specs, []);
+  assert.deepEqual(compactProduct({category: 'phone', product_title: 'Example phone supports up to 128GB microSD'}).specs, []);
 });

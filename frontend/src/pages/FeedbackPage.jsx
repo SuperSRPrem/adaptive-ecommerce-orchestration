@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useExperimentSession } from '../hooks/useExperimentSession';
-import RatingControl, { PER_SYSTEM_RATING_QUESTIONS } from '../components/feedback/RatingControl';
+import { hasSystemFeedback } from '../data/resultSequence.js';
 import TargetBrief from '../components/experiment/TargetBrief';
 import { compactProduct } from '../data/compactProduct.js';
-import StageInstructionModal from '../components/common/StageInstructionModal';
 import { formatINR } from '../data/categories';
+import StageInstructionModal from '../components/common/StageInstructionModal';
 
 const BACKGROUND = [
   ['age_group', 'Age group', [['18-20','18–20'],['21-24','21–24'],['25-34','25–34'],['35+','35 or above']]],
@@ -15,7 +15,7 @@ const BACKGROUND = [
 ];
 
 export default function FeedbackPage() {
-  const { session, updateFeedbackField, updateConditionRating, submitQuestionnaire } = useExperimentSession();
+  const { session, updateFeedbackField, submitQuestionnaire } = useExperimentSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const feedback = session.feedback;
@@ -27,14 +27,11 @@ export default function FeedbackPage() {
   </div>;
   if (!session.consentGiven || !columns.length) return <div className="p-8 text-center"><Link to="/experiment" className="text-primary">Start the study</Link></div>;
 
-  const required = columns.length * (PER_SYSTEM_RATING_QUESTIONS.length + 2) + BACKGROUND.length + 1;
-  let answered = BACKGROUND.filter(([k]) => feedback.background?.[k]).length + (feedback.preferred_condition ? 1 : 0);
-  for (const col of columns) {
-    const rating = ratings[col.conditionId] || {};
-    answered += PER_SYSTEM_RATING_QUESTIONS.filter(q => Number.isInteger(rating[q.key])).length;
-    answered += rating.targetRetrievalOutcome ? 1 : 0;
-    answered += rating.selectedProductId !== undefined ? 1 : 0;
-  }
+  if (!columns.every(col => hasSystemFeedback(col, ratings))) return <div className="p-8 text-center">
+    <Link to="/comparison" className="text-primary">Continue rating the search results</Link>
+  </div>;
+  const required = BACKGROUND.length + 1;
+  const answered = BACKGROUND.filter(([k]) => feedback.background?.[k]).length + (feedback.preferred_condition ? 1 : 0);
   const complete = answered === required;
   const submit = async (e) => {
     e.preventDefault();
@@ -45,9 +42,9 @@ export default function FeedbackPage() {
   };
   return <div className="w-full max-w-5xl mx-auto px-4 py-6 space-y-5">
     <StageInstructionModal sessionId={session.sessionId} stageKey="feedback" title="What to do"
-      message="Rate each set of results, choose the one you liked best, and answer a few questions about your shopping habits."/>
+      message="Choose the system you liked best and answer a few questions about your shopping habits."/>
     <div className="flex items-center justify-between gap-3">
-      <h1 className="text-2xl font-bold">Rate the search results</h1>
+      <h1 className="text-2xl font-bold">Final feedback</h1>
       <span className="text-sm text-slate-600">{answered}/{required} answered</span>
     </div>
     <div className="bg-white p-4 rounded-xl border border-slate-200 text-sm">
@@ -55,20 +52,19 @@ export default function FeedbackPage() {
       <Link to="/comparison" className="block mt-1 text-primary font-medium">View or change your choices</Link>
     </div>
     <form onSubmit={submit} className="space-y-5">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">
-        {columns.map((col, index) => {
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {columns.map(col => {
           const selected = ratings[col.conditionId]?.selectedProductId;
           const product = col.data.results.find(p => p.product_id === selected);
-          return <div key={col.conditionId} className="space-y-2">
-            <details className="bg-white rounded-xl border border-slate-200 p-3 text-sm">
-              <summary className="cursor-pointer font-medium">{col.variantLabel}: view products</summary>
-              <ol className="list-decimal pl-5 space-y-2 mt-2">
-                {col.data.results.map(p => <li key={p.product_id}>{p.product_title} — {formatINR(p.final_price ?? p.price)}</li>)}
+          return <div key={col.conditionId} className="rounded-xl border bg-white p-3 text-sm">
+            <h3 className="font-semibold">{col.variantLabel}</h3>
+            <p className="text-slate-600">Your choice: {product ? compactProduct(product).name : 'No close match'}</p>
+            <details className="mt-2 text-xs">
+              <summary className="cursor-pointer text-primary">View results</summary>
+              <ol className="list-decimal pl-4 mt-2 space-y-1">
+                {col.data.results.map(p => <li key={p.product_id}>{compactProduct(p).name} — {formatINR(p.final_price ?? p.price)}</li>)}
               </ol>
             </details>
-            <p className="text-xs text-slate-600 px-1">Your choice: {product ? compactProduct(product).name : selected === null ? 'No close match' : 'Not selected'}</p>
-            <RatingControl columnSlot={col} ratings={ratings[col.conditionId]} onRateMetric={updateConditionRating}
-              columnIndex={index} searchType={session.searchType}/>
           </div>;
         })}
       </div>
