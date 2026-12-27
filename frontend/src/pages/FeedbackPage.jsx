@@ -31,7 +31,7 @@ export default function FeedbackPage() {
     <Link to="/comparison" className="text-primary">Continue rating the search results</Link>
   </div>;
   const required = BACKGROUND.length + 1;
-  const answered = BACKGROUND.filter(([k]) => feedback.background?.[k]).length + (feedback.preferred_condition ? 1 : 0);
+  const answered = BACKGROUND.filter(([k]) => feedback.background?.[k]).length + (columns.some(col => col.conditionId === feedback.preferred_condition) ? 1 : 0);
   const complete = answered === required;
   const submit = async (e) => {
     e.preventDefault();
@@ -70,7 +70,7 @@ export default function FeedbackPage() {
       </div>
       <section className="rounded-xl border bg-white p-4 space-y-3">
         <h2 className="font-bold">Which system did you prefer?</h2>
-        {[...columns.map(col => [col.conditionId, col.variantLabel]), ['no_preference','No preference']].map(([value,label]) =>
+        {columns.map(col => [col.conditionId, col.variantLabel]).map(([value,label]) =>
           <label key={value} className="flex gap-2 items-center text-sm">
             <input type="radio" name="preference" checked={feedback.preferred_condition === value} onChange={() => updateFeedbackField({ preferred_condition: value })}/>{label}
           </label>)}
