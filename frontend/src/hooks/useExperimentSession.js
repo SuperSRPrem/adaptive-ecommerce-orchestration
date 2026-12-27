@@ -893,7 +893,7 @@ export function ExperimentSessionProvider({ children }) {
         }
 
         for (const mode of ['baseline', 'optimized', 'orchestrated']) {
-          if (conditionRatings[mode].selectedProductId === undefined) throw new Error('Please select a product or no purchase for each system.');
+          if (conditionRatings[mode].selectedProductId === undefined) throw new Error('Choose a product or no close match for each set of results.');
         }
         const payload = {
           session_id: state.sessionId,

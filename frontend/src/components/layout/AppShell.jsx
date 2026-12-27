@@ -186,7 +186,7 @@ export default function AppShell({ children }) {
                         3. Compare the results
                       </strong>
                       <span>
-                        Look at the three sets of results and choose what you would buy from each.
+                        Look at each set of results and choose the product that matches best, or select no close match.
                       </span>
                     </div>
                     <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">

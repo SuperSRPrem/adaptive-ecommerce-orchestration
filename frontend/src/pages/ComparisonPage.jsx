@@ -45,7 +45,7 @@ export default function ComparisonPage() {
         sessionId={session.sessionId}
         stageKey="comparison"
         title="What to do"
-        message="For each set of results, choose the product you would buy at the price shown. If you would not buy any, choose that option."
+        message="Tap the product that matches what you were looking for best. If none match closely, choose the red button."
       />
 
       {/* Header */}
@@ -117,12 +117,21 @@ export default function ComparisonPage() {
                 <div className="space-y-3.5">
                   {results.map((product, rankIdx) => {
                     const finalPrice = product.final_price || product.price;
+                    const isSelected = selected === product.product_id;
 
                     return (
                       <article
                         key={product.product_id || rankIdx}
-                        className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 transition-all space-y-2 text-xs"
+                        className={`relative p-3.5 rounded-xl border transition-all space-y-2 text-xs ${isSelected ? 'bg-blue-50 border-primary ring-2 ring-primary/30' : 'bg-slate-50 border-slate-200 hover:border-primary hover:bg-blue-50/40'}`}
                       >
+                        <button
+                          type="button"
+                          aria-label={`Choose ${product.product_title}`}
+                          aria-pressed={isSelected}
+                          disabled={session.feedback.submitted}
+                          onClick={() => updateConditionRating(conditionId, 'selectedProductId', product.product_id)}
+                          className="absolute inset-0 z-10 rounded-xl cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"
+                        />
                         <div className="flex items-center justify-between text-slate-500 font-mono text-[11px]">
                           <span className="font-bold text-slate-700">Rank #{rankIdx + 1}</span>
                           <span className="truncate max-w-[150px]">
@@ -165,11 +174,7 @@ export default function ComparisonPage() {
                             <span className="text-[11px] text-slate-400">Standard</span>
                           )}
                         </div>
-                        <label className="flex items-center gap-2 cursor-pointer border rounded-lg p-2">
-                          <input type="radio" name={'choice-'+colIdx} checked={selected === product.product_id}
-                            disabled={session.feedback.submitted} onChange={() => updateConditionRating(conditionId, 'selectedProductId', product.product_id)}/>
-                          I would buy this product
-                        </label>
+                        {isSelected && <div className="font-semibold text-primary">✓ Selected</div>}
                       </article>
                     );
                   })}
@@ -178,11 +183,13 @@ export default function ComparisonPage() {
 
               {/* Column Footer */}
               <div className="mt-5 pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-400 text-center">
-                <label className="flex items-center gap-2 text-left text-sm text-slate-700 cursor-pointer">
-                  <input type="radio" name={'choice-'+colIdx} checked={selected === null}
-                    disabled={session.feedback.submitted} onChange={() => updateConditionRating(conditionId, 'selectedProductId', null)}/>
-                  I would not buy any of these products
-                </label>
+                <button type="button"
+                  aria-pressed={selected === null}
+                  disabled={session.feedback.submitted}
+                  onClick={() => updateConditionRating(conditionId, 'selectedProductId', null)}
+                  className={`w-full rounded-xl border px-3 py-3 text-sm font-semibold transition-colors disabled:cursor-default ${selected === null ? 'bg-red-700 text-white border-red-700 ring-2 ring-red-300' : 'bg-red-50 text-red-700 border-red-300 hover:bg-red-100'}`}>
+                  {selected === null && '✓ '}None of these matched the target item closely
+                </button>
               </div>
             </div>
           );
@@ -193,7 +200,7 @@ export default function ComparisonPage() {
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 mt-2">
         <div className="space-y-1 text-center sm:text-left">
           <div className="font-bold text-slate-900 text-sm">
-            Choose a product or no purchase for each set of results
+            Choose the closest match or the red button for each set of results
           </div>
         </div>
 

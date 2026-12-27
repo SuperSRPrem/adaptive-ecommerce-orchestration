@@ -65,7 +65,7 @@ export default function FeedbackPage() {
                 {col.data.results.map(p => <li key={p.product_id}>{p.product_title} — {formatINR(p.final_price ?? p.price)}</li>)}
               </ol>
             </details>
-            <p className="text-xs text-slate-600 px-1">Your choice: {product ? product.product_title : selected === null ? 'No purchase' : 'Not selected'}</p>
+            <p className="text-xs text-slate-600 px-1">Your choice: {product ? product.product_title : selected === null ? 'No close match' : 'Not selected'}</p>
             <RatingControl columnSlot={col} ratings={ratings[col.conditionId]} onRateMetric={updateConditionRating}
               columnIndex={index} searchType={session.searchType}/>
           </div>;

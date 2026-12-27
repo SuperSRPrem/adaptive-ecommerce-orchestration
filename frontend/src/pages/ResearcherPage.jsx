@@ -370,7 +370,7 @@ export default function ResearcherPage() {
                 <table className="w-full text-xs"><thead><tr><th className="text-left">Metric</th>{['baseline','optimized','orchestrated'].map(m => <th key={m}>{m}</th>)}</tr></thead>
                 <tbody>{[['overallSatisfaction','Satisfaction'],['perceivedRelevance','Relevance'],['perceivedDiversity','Diversity'],['easeOfFinding','Ease of finding'],['purchaseIntention','Purchase intention'],['returnIntention','Future usage'],['repeatPurchaseIntention','Future purchase']].map(([key,label]) =>
                   <tr key={key}><td className="py-2">{label}</td>{['baseline','optimized','orchestrated'].map(m => <td key={m} className="text-center">{summary?.condition_rating_means?.[m]?.[key] ?? '—'}</td>)}</tr>)}
-                  <tr><td className="py-2">Simulated purchase choices</td>{['baseline','optimized','orchestrated'].map(m => <td key={m} className="text-center">{summary?.condition_choice_counts?.[m]?.selected ?? '—'}</td>)}</tr>
+                  <tr><td className="py-2">Product selections (close matches)</td>{['baseline','optimized','orchestrated'].map(m => <td key={m} className="text-center">{summary?.condition_choice_counts?.[m]?.selected ?? '—'}</td>)}</tr>
                 </tbody></table>
               </div> : LIKERT_METRICS.map((m) => {
                 const meanVal = summary?.questionnaire_means?.[m.key];
