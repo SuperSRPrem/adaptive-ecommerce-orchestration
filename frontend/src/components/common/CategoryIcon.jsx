@@ -97,6 +97,7 @@ export function ProductVisual({
   size = 'md',
   className = '',
   showBrandBadge = true,
+  showColorSwatch = true,
 }) {
   const [imgError, setImgError] = useState(false);
   const resolvedCategory = normalizeCategoryId(
@@ -146,7 +147,7 @@ export function ProductVisual({
         </span>
       )}
 
-      {swatch && (
+      {showColorSwatch && swatch && (
         <span
           title={`Color: ${color}`}
           className="absolute top-2 right-2 w-3 h-3 rounded-full shadow-2xs"

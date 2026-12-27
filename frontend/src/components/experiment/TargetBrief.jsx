@@ -8,9 +8,13 @@ const LABELS = {
   color: 'Color', brand: 'Brand', feature: 'Feature',
 };
 
-export default function TargetBrief({ session }) {
+export default function TargetBrief({ session, compact = false }) {
   const target = session.activeScenario;
   if (target?.task_title) {
+    if (compact) return <div className="text-sm text-slate-700">
+      <h2 className="font-bold text-slate-900">{target.task_title}</h2>
+      <p className="text-xs mt-0.5">{target.task_requirements.join(' · ')}</p>
+    </div>;
     return <div className="text-sm text-slate-700 space-y-2">
       <h2 className="text-lg sm:text-xl font-bold text-slate-900">{target.task_title}</h2>
       <ul className="space-y-1">

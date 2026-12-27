@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { compactProduct, simpleProductColour } from '../src/data/compactProduct.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -442,6 +443,11 @@ test('Session state persistence, cross-category target selection, and full sessi
   };
 
   let state = createInitialSessionState({ taskType: 'specific' });
+  // Start from a known different category so this tests cross-category selection.
+  state = sessionReducer(state, { type: 'SELECT_SCENARIO', payload: {
+    id: 'test_phone', search_type: 'specific', category: 'phone',
+    target_product_id: 'test-phone-id', target_product_title: 'Test phone',
+  } });
   // Select a laptop from Specific Product catalog
   const macbook = getProductById('lap-apl-mba15');
   state = sessionReducer(state, {
@@ -710,4 +716,16 @@ test('Health timeout covers the response body rather than only the response head
   const result = await resultPromise;
   assert.equal(result.connected, false);
   assert.equal(result.failureKind, 'timeout');
+});
+
+test('Compact comparison cards use only catalog title details and simplify colour', () => {
+  const product = { product_title: 'Apple MacBook Air (13-inch, 8GB RAM, 256GB Storage) - Gold (Renewed)', product_color: 'Space Gray' };
+  const original = {...product};
+  assert.deepEqual(compactProduct(product), { name: 'Apple MacBook Air (13-inch)', specs: ['8 GB RAM', '256 GB storage', 'Grey'] });
+  assert.deepEqual(product, original);
+  assert.equal(simpleProductColour('Phantom Black'), 'Black');
+  assert.equal(simpleProductColour('White/Silver'), 'White / Silver');
+  assert.equal(simpleProductColour('Stainless Steel'), 'Stainless steel');
+  assert.deepEqual(compactProduct({product_title: 'Midea compact refrigerator, 3.3 Cubic Feet', product_color: ''}).specs, ['3.3 cu. ft.']);
+  assert.deepEqual(compactProduct({product_title: 'A phone without known specifications', product_color: ''}).specs, []);
 });
