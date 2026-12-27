@@ -6,4 +6,4 @@ scikit-learn
 pydantic
 matplotlib
 
--r requirements-storage.txt
+psycopg[binary]>=3.2,<4
