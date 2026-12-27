@@ -167,15 +167,15 @@ export default function AppShell({ children }) {
                   <div className="space-y-2.5">
                     <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
                       <strong className="text-slate-900 block mb-0.5">
-                        1. Review your shopping task
+                        1. Check what to search for
                       </strong>
                       <span>
-                        You will be given a product or shopping requirements to search for.
+                        Check the product and details you are given.
                       </span>
                     </div>
                     <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
                       <strong className="text-slate-900 block mb-0.5">
-                        2. Write your own search query
+                        2. Type your search
                       </strong>
                       <span>
                         Search for it in your own words, just as you normally would on an online shopping website.
@@ -183,10 +183,10 @@ export default function AppShell({ children }) {
                     </div>
                     <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
                       <strong className="text-slate-900 block mb-0.5">
-                        3. Compare three search experiences
+                        3. Compare the results
                       </strong>
                       <span>
-                        You will see three sets of search results labelled A, B, and C. Review them based only on which results are most useful to you.
+                        Look at the three sets of results and choose what you would buy from each.
                       </span>
                     </div>
                     <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
@@ -194,7 +194,7 @@ export default function AppShell({ children }) {
                         4. Give your feedback
                       </strong>
                       <span>
-                        Rate the three search experiences and complete a short questionnaire.
+                        Rate the results and answer a few questions.
                       </span>
                     </div>
                   </div>

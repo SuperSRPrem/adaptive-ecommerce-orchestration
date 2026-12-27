@@ -28,15 +28,12 @@ export default function QueryPage() {
     return (
       <div className="w-full max-w-[800px] mx-auto px-4 py-16 text-center space-y-4">
         <AlertTriangle size={36} className="text-amber-500 mx-auto" />
-        <h2 className="text-xl font-bold text-slate-900">Review your shopping task</h2>
-        <p className="text-sm text-slate-500 max-w-md mx-auto">
-          Start with your assigned task.
-        </p>
+        <h2 className="text-xl font-bold text-slate-900">Check what you need to find</h2>
         <Link
           to="/experiment"
           className="inline-flex px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-blue-800 transition-colors"
         >
-          Go to Task Setup →
+          Go back →
         </Link>
       </div>
     );
@@ -83,13 +80,13 @@ export default function QueryPage() {
         <div>
           <nav className="flex items-center gap-1.5 text-xs text-slate-500 font-mono mb-1">
             <Link to="/experiment" className="hover:text-primary transition-colors">
-              Task Setup
+              Product
             </Link>
             <span>/</span>
             <span className="text-slate-800 font-semibold">Search</span>
           </nav>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-950 tracking-tight">
-            Write Your Search Query
+            Search for your product
           </h1>
         </div>
       </div>
@@ -100,7 +97,7 @@ export default function QueryPage() {
             <CategoryIcon category={session.category} size={22} />
             <TargetBrief session={session} />
           </div>
-          <Link to="/experiment" className="text-xs text-primary font-semibold shrink-0">Review Task →</Link>
+          <Link to="/experiment" className="text-xs text-primary font-semibold shrink-0">View product →</Link>
         </div>
       </div>
 
@@ -111,7 +108,7 @@ export default function QueryPage() {
       >
         <div className="flex items-center justify-between">
           <label htmlFor="participant-query-input" className="text-sm font-bold text-slate-900">
-            Enter your search query:
+            What would you search for?
           </label>
           <span className="text-xs font-mono text-slate-400">
             {session.userQuery?.length || 0} characters
@@ -126,7 +123,7 @@ export default function QueryPage() {
             disabled={isRunning}
             value={session.userQuery || ''}
             onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder="Type your search query in your own words..."
+            placeholder="Type your search here..."
             className="w-full p-4 rounded-2xl bg-slate-50 focus:bg-white text-slate-900 placeholder:text-slate-400 border border-slate-200 focus:border-primary focus:ring-2 focus:ring-blue-100 text-base font-medium transition-all outline-none resize-none"
           />
         </div>
@@ -143,7 +140,7 @@ export default function QueryPage() {
             to="/experiment"
             className="text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
           >
-            ← Back to Task Setup
+            ← Back to product
           </Link>
 
           <button

@@ -44,14 +44,14 @@ export default function FeedbackPage() {
   };
   return <div className="w-full max-w-5xl mx-auto px-4 py-6 space-y-5">
     <StageInstructionModal sessionId={session.sessionId} stageKey="feedback" title="What to do"
-      message="Rate each system based on its results, choose your preferred system, and answer a few short background questions."/>
+      message="Rate each set of results, choose the one you liked best, and answer a few questions about your shopping habits."/>
     <div className="flex items-center justify-between gap-3">
       <h1 className="text-2xl font-bold">Rate the search results</h1>
       <span className="text-sm text-slate-600">{answered}/{required} answered</span>
     </div>
     <div className="bg-white p-4 rounded-xl border border-slate-200 text-sm">
       <TargetBrief session={session}/>
-      <Link to="/comparison" className="block mt-1 text-primary font-medium">Review or change your product choices</Link>
+      <Link to="/comparison" className="block mt-1 text-primary font-medium">View or change your choices</Link>
     </div>
     <form onSubmit={submit} className="space-y-5">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">
@@ -60,7 +60,7 @@ export default function FeedbackPage() {
           const product = col.data.results.find(p => p.product_id === selected);
           return <div key={col.conditionId} className="space-y-2">
             <details className="bg-white rounded-xl border border-slate-200 p-3 text-sm">
-              <summary className="cursor-pointer font-medium">{col.variantLabel}: review products</summary>
+              <summary className="cursor-pointer font-medium">{col.variantLabel}: view products</summary>
               <ol className="list-decimal pl-5 space-y-2 mt-2">
                 {col.data.results.map(p => <li key={p.product_id}>{p.product_title} — {formatINR(p.final_price ?? p.price)}</li>)}
               </ol>

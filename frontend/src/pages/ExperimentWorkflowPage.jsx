@@ -67,19 +67,19 @@ export default function ExperimentWorkflowPage() {
         sessionId={session.sessionId}
         stageKey="setup"
         title="What to do"
-        message="Review your shopping task. On the next screen, write the search you would normally use to find it."
+        message="Check the product you need to find. On the next screen, type what you would normally search for to find it."
       />
-      <h1 className="text-2xl sm:text-3xl font-bold text-slate-950 pb-2 border-b border-slate-200/80">Your shopping task</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-slate-950 pb-2 border-b border-slate-200/80">What to search for</h1>
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
         <div className="flex items-start gap-4 p-5 rounded-2xl bg-slate-50 border border-slate-200">
           <div className="w-11 h-11 rounded-2xl bg-blue-50 text-primary flex items-center justify-center border border-blue-100 shrink-0">
             <CategoryIcon category={session.category} size={22} />
           </div>
-          {session.activeScenario ? <TargetBrief session={session} /> : <p>Loading your shopping task…</p>}
+          {session.activeScenario ? <TargetBrief session={session} /> : <p>Loading your product…</p>}
         </div>
         <button type="button" disabled={!session.activeScenario} onClick={handleProceedWithScenario}
           className="px-7 py-3.5 rounded-xl bg-primary hover:bg-blue-800 disabled:opacity-50 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2">
-          Continue to Search Query <ArrowRight size={16} />
+          Continue to Search <ArrowRight size={16} />
         </button>
       </div>
     </div>

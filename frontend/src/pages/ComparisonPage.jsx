@@ -45,7 +45,7 @@ export default function ComparisonPage() {
         sessionId={session.sessionId}
         stageKey="comparison"
         title="What to do"
-        message="For each system, select the product you would buy at the displayed price, or choose not to buy. Then continue to rate the results."
+        message="For each set of results, choose the product you would buy at the price shown. If you would not buy any, choose that option."
       />
 
       {/* Header */}
@@ -53,13 +53,13 @@ export default function ComparisonPage() {
         <div>
           <nav className="flex items-center gap-1.5 text-xs text-slate-500 font-mono mb-1">
             <Link to="/query" className="hover:text-primary transition-colors">
-              Query Entry
+              Search
             </Link>
             <span>/</span>
             <span className="text-slate-800 font-semibold">Compare results</span>
           </nav>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-950 tracking-tight">
-            Compare Three Search Result Sets
+            Compare the search results
           </h1>
 
         </div>
@@ -69,7 +69,7 @@ export default function ComparisonPage() {
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="text-[11px] font-mono text-slate-400 uppercase tracking-wider font-semibold">
-            Your Search Query
+            Your search
           </div>
           <div className="text-base font-bold text-slate-900 font-sans">
             &ldquo;{resultsData.query}&rdquo;
@@ -193,7 +193,7 @@ export default function ComparisonPage() {
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 mt-2">
         <div className="space-y-1 text-center sm:text-left">
           <div className="font-bold text-slate-900 text-sm">
-            Select a purchase decision for each system
+            Choose a product or no purchase for each set of results
           </div>
         </div>
 
@@ -203,7 +203,7 @@ export default function ComparisonPage() {
           onClick={() => navigate('/feedback')}
           className="px-7 py-3 rounded-xl bg-primary hover:bg-blue-800 disabled:opacity-50 text-white font-semibold text-sm shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 shrink-0 w-full sm:w-auto"
         >
-          <span>Continue to Feedback Survey</span>
+          <span>Continue to Feedback</span>
           <ArrowRight size={16} />
         </button>
       </div>
